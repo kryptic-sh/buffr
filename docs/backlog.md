@@ -41,18 +41,30 @@ whose inputs changed, judged from the PR's changed files. Not started.
 
 ## Dependencies
 
-- **Migrate the parked wayr code to crcbl.** (2026-12-22, the owner's call;
-  **not started, do not start without the owner**.) wayr is being retired: buffr
-  went back to winit on every platform in c0248c0 (2026-05-25), and no other
-  kryptic-sh crate depends on it. What still names it here: the optional `wayr`
-  feature and `wayr_adapter` module of buffr-modal (nothing enables the feature;
-  only CI's `--all-features` clippy compiles it), `apps/buffr-poc` (outside the
-  workspace, a WPE WebKit subsurface proof of concept), the `wayr` workspace
-  dependency and exclude comment in `Cargo.toml`, the `wayr_key_to_planned` name
-  (section 5), and comments in `.github/workflows/ci.yml` that still say Linux
-  runs on wayr. The owner wants these moved to crcbl rather than kept on wayr;
-  what crcbl offers in place of wayr's `EventLoop`, `Toplevel` and `KeyEvent`
-  has not been checked.
+- **Move the whole windowing and rendering stack to crcbl.** (2026-12-22, the
+  owner's call; **not started, do not start without the owner**.) crcbl replaces
+  winit, wgpu and everything buffr builds on them, not only the parked wayr
+  code. In scope:
+  - **Windowing and input:** winit in buffr-app (window, cursor and keyboard
+    handling under `windowing/`, which the event loop in `event_loop.rs`
+    drives), buffr-modal's `winit` and `bridge` adapters, and
+    `raw-window-handle`.
+  - **Rendering:** the wgpu surface, device and draw path in buffr-app's
+    `render.rs`, which puts CEF's off-screen frames and buffr's chrome on
+    screen, and the chrome painting that feeds it (`chrome_paint.rs`,
+    `paint_policy.rs`, `loading_anim.rs`), plus `pollster`; buffr-ui's fontdue
+    text rendering.
+  - **wayr leftovers** (wayr itself is being retired; buffr went back to winit
+    in c0248c0, 2026-05-25, and no other kryptic-sh crate depends on it):
+    buffr-modal's optional `wayr` feature and `wayr_adapter` module (only CI's
+    `--all-features` clippy compiles it), `apps/buffr-poc` (outside the
+    workspace), the `wayr` workspace dependency and exclude comment in
+    `Cargo.toml`, the `wayr_key_to_planned` name (section 5), and comments in
+    `.github/workflows/ci.yml` that still say Linux runs on wayr.
+  - **Not checked yet:** what crcbl offers for each piece (windows, input,
+    surfaces, text), whether CEF's off-screen frames and buffr-webkit's
+    subsurface fit its model, and its platform coverage against buffr's Linux,
+    macOS and Windows builds. Size that before planning phases.
 - **Replace chrono with jiff.** (2026-11-28.) **The owner decided (2026-12-22):
   migrate to jiff before buffr's next release.** RUSTSEC-2026-0543 (2026-09-14)
   marks every chrono version unmaintained, with no patched release. Its
