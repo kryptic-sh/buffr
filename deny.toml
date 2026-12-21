@@ -18,6 +18,12 @@ ignore = [
   # ttf-parser — unmaintained, transitive via the text/font stack.
   # No CVE, no safe upgrade published.
   "RUSTSEC-2026-0192",
+  # chrono is unmaintained (RUSTSEC-2026-0543, no vulnerability) and has no
+  # safe upgrade. buffr depends on it directly, for timestamps in
+  # buffr-core, buffr-bookmarks, buffr-downloads, buffr-history and
+  # buffr-store's optional `chrono` feature. See the backlog entry "Replace
+  # chrono with jiff". Drop this once chrono is gone from Cargo.lock.
+  { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, not vulnerable; buffr's own crates use it for timestamps" },
 ]
 
 [licenses]

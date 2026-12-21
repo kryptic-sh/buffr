@@ -52,11 +52,16 @@ whose inputs changed, judged from the PR's changed files. Not started.
   (`serde`, `clock`) of buffr-bookmarks, buffr-core, buffr-downloads,
   buffr-history and buffr-store (optional, `chrono` feature, for
   `buffr_store::ts_to_dt`), used as `DateTime<Utc>` with `Utc::now` and
-  `chrono::Duration` arithmetic, in files across the app and the CEF and WebKit
-  crates. The jiff equivalent is `jiff::Timestamp` with `jiff::SignedDuration`.
-  Open before deciding: whether anything persisted or sent over IPC is chrono's
-  serde form of `DateTime<Utc>`, and whether jiff's `Timestamp` serde reads it
-  back (not checked).
+  `chrono::Duration` arithmetic. Only those crates name chrono; the app, the CEF
+  and the WebKit crates have no direct use. The jiff equivalent is
+  `jiff::Timestamp` with `jiff::SignedDuration`. Until it is gone, `deny.toml`
+  ignores RUSTSEC-2026-0543 (an `[advisories] ignore` entry with a reason, as
+  sqeel and tikr do), since the advisory fails `cargo deny check advisories` and
+  so CI's cargo-deny job; dropping chrono means removing that entry in the same
+  change, and confirming `cargo tree -i chrono` is empty first. Open before
+  deciding: whether anything persisted or sent over IPC is chrono's serde form
+  of `DateTime<Utc>`, and whether jiff's `Timestamp` serde reads it back (not
+  checked).
 
 ## 1. Needs a product decision
 

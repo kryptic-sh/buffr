@@ -51,6 +51,15 @@ and this project adheres to
   code called it), which also clears RUSTSEC-2026-0370, RUSTSEC-2026-0371 and
   RUSTSEC-2026-0372: `zvariant`, `zbus_names` and `zvariant_derive` are no
   longer maintained on their own since zbus 6 merged them in.
+- Updated `serde_json` 1.0.154 → 1.0.157, closing RUSTSEC-2026-0649 (a
+  `RawValue` deserialized from a map skipped JSON validation), RUSTSEC-2026-0650
+  (parsing a `Value` from untrusted input could overflow the stack) and
+  RUSTSEC-2026-0659 (a `bool` map key could produce a non-UTF-8 error message).
+  buffr parses its injected scripts' console messages and update checks' GitHub
+  release responses with it.
+- Updated `url` 2.5.8 → 2.5.9, closing RUSTSEC-2026-0592: `Url::origin()`
+  overflowed the stack on nested `blob:` URLs. buffr parses page, bookmark,
+  history and zoom URLs with it.
 
 ## [0.14.17] - 2026-09-15
 
