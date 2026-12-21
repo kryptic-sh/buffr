@@ -41,11 +41,23 @@ whose inputs changed, judged from the PR's changed files. Not started.
 
 ## Dependencies
 
-- **Replace chrono with jiff.** (2026-11-28.) **Needs the owner's final decision
-  and discussion; nothing is changed until then.** RUSTSEC-2026-0543
-  (2026-09-14) marks every chrono version unmaintained, with no patched release.
-  Its maintainer soft-deprecated chrono and chrono-tz in chronotope/chrono#1768
-  and recommends jiff (1.0 since; the advisory waited for it); the advisory also
+- **Migrate the parked wayr code to crcbl.** (2026-12-22, the owner's call;
+  **not started, do not start without the owner**.) wayr is being retired: buffr
+  went back to winit on every platform in c0248c0 (2026-05-25), and no other
+  kryptic-sh crate depends on it. What still names it here: the optional `wayr`
+  feature and `wayr_adapter` module of buffr-modal (nothing enables the feature;
+  only CI's `--all-features` clippy compiles it), `apps/buffr-poc` (outside the
+  workspace, a WPE WebKit subsurface proof of concept), the `wayr` workspace
+  dependency and exclude comment in `Cargo.toml`, the `wayr_key_to_planned` name
+  (section 5), and comments in `.github/workflows/ci.yml` that still say Linux
+  runs on wayr. The owner wants these moved to crcbl rather than kept on wayr;
+  what crcbl offers in place of wayr's `EventLoop`, `Toplevel` and `KeyEvent`
+  has not been checked.
+- **Replace chrono with jiff.** (2026-11-28.) **The owner decided (2026-12-22):
+  migrate to jiff before buffr's next release.** RUSTSEC-2026-0543 (2026-09-14)
+  marks every chrono version unmaintained, with no patched release. Its
+  maintainer soft-deprecated chrono and chrono-tz in chronotope/chrono#1768 and
+  recommends jiff (1.0 since; the advisory waited for it); the advisory also
   lists `time`. kryptic-sh/lyr is moving to jiff on the owner's call
   (2026-11-28); kryptic-sh/infr dropped chrono for the C library's `strftime`
   instead, since it used one function. Here chrono is a workspace dependency
