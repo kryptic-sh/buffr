@@ -20,11 +20,22 @@ env:
   CARGO_INCREMENTAL: 0
   RUSTFLAGS: -D warnings
 
+# A superseded run is cancelled only where that is safe. Each pull request has
+# one group and pushes to a branch share another, so a newer push cancels the
+# older queued or running one: superseded pushes held the org's shared runners
+# for hours. A newer push to main cancels the bump commit's run too, so push
+# nothing to main between a release's bump commit and its tag. A tag push is
+# the release and must finish, and a workflow_dispatch is started by hand, so
+# both keep their own group per ref and sha and are never cancelled.
 concurrency:
-  group:
-    ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref
-    }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  group: >-
+    ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
+    github.event.pull_request.number || (github.event_name == 'push' &&
+    github.ref_type == 'branch' && github.ref) || format('{0}-{1}',
+    github.ref, github.sha) }}
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request' || (github.event_name == 'push' &&
+    github.ref_type == 'branch') }}
 
 jobs:
   lint:
@@ -577,13 +588,15 @@ jobs:
     # the binaries inside are Linux ELFs and won't run on Darwin. Real
     # macOS smoke runs in `macos-package` against the signed DMG.
     #
-    # Runs on every push/tag/workflow_dispatch in parallel with `linux`.
-    # PR-triggered runs are excluded by the if: gate below. The job
-    # builds independent code on a Linux runner, so gating it behind
-    # `needs: [linux]` only adds wait time — drop the gate and fan out
-    # from the start. If the workspace doesn't compile the bundle job
-    # surfaces its own failure.
-    name: macOS bundle (cross)
+    # A packaging dry run: runs on every push (main and tags) and
+    # workflow_dispatch in parallel with `linux`, and publishes nothing
+    # itself; the release is published on v* tags by
+    # `publish-github-release`. PR-triggered runs are excluded by the if:
+    # gate below. The job builds independent code on a Linux runner, so
+    # gating it behind `needs: [linux]` only adds wait time — drop the gate
+    # and fan out from the start. If the workspace doesn't compile the
+    # bundle job surfaces its own failure.
+    name: macOS bundle (cross) (dry run; publishes on v* tags)
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -657,7 +670,7 @@ jobs:
     # signing in this round — the release pipeline takes that over.
     # The job verifies the bundle scripts produce installable artifacts
     # and that `dpkg-deb -I` / `rpm -qpi` parse the resulting metadata.
-    name: linux package (${{ matrix.platform }})
+    name: linux package (${{ matrix.platform }}) (dry run; publishes on v* tags)
     needs: [linux]
     # Skipped on PRs only — runs on every main push + tag + manual
     # dispatch so packaging-code bugs surface BEFORE a release is cut.
@@ -833,7 +846,11 @@ jobs:
     # round; signing + notarization land in the eventual release workflow.
     # Apple Silicon only — see pkg/homebrew/buffr.rb.in for why Intel Mac
     # was dropped.
-    name: macOS package (macosarm64)
+    #
+    # A packaging dry run: runs on every push (main and tags) and
+    # workflow_dispatch, not only on tags; the artifact is published on v*
+    # tags by `publish-github-release`. Skipped on PRs.
+    name: macOS package (macosarm64) (dry run; publishes on v* tags)
     needs: [linux]
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
@@ -949,7 +966,11 @@ jobs:
     # ships preinstalled on `windows-latest`; we still install
     # explicitly via choco to lock the version. Unsigned this round;
     # Authenticode signing lives in the release pipeline.
-    name: Windows package (${{ matrix.platform }})
+    #
+    # A packaging dry run: runs on every push (main and tags) and
+    # workflow_dispatch, not only on tags; the artifacts are published on v*
+    # tags by `publish-github-release`. Skipped on PRs.
+    name: Windows package (${{ matrix.platform }}) (dry run; publishes on v* tags)
     needs: [linux]
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.runner }}
@@ -1101,8 +1122,10 @@ jobs:
   flatpak:
     # Flatpak bundles are built from the tarball artifacts produced by
     # linux-package. Uploaded here so publish-github-release can download
-    # and attach the .flatpak to the GH release without rebuilding.
-    name: Flatpak bundle (${{ matrix.arch }})
+    # and attach the .flatpak to the GH release without rebuilding. Built on
+    # every push (main and tags) and workflow_dispatch as a packaging dry
+    # run; only publish-github-release, on v* tags, publishes it.
+    name: Flatpak bundle (${{ matrix.arch }}) (dry run; publishes on v* tags)
     needs: [linux-package]
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.runner }}
@@ -1237,8 +1260,10 @@ jobs:
   snap:
     # Snap bundles are built from the tarball artifacts produced by
     # linux-package. Uploaded here so publish-github-release can download
-    # and attach without rebuilding.
-    name: Snap bundle (${{ matrix.arch }})
+    # and attach without rebuilding. Built on every push (main and tags) and
+    # workflow_dispatch as a packaging dry run; only publish-github-release,
+    # on v* tags, publishes it.
+    name: Snap bundle (${{ matrix.arch }}) (dry run; publishes on v* tags)
     needs: [linux-package]
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.runner }}
@@ -1412,7 +1437,7 @@ jobs:
     name: Publish buffr-bin to AUR
     needs: [publish-github-release]
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container: mirror.gcr.io/library/archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
     steps:
       - name: Install build deps
         run: |
@@ -1708,3 +1733,35 @@ jobs:
           fi
           git commit -m "buffr ${{ steps.tag.outputs.version }}"
           git push origin HEAD:main
+
+  # The workflow's verdict, the one check to require on a pull request: every
+  # check job must succeed. The packaging dry runs are skipped on pull requests
+  # by design, so they may be skipped here; a cancelled or failed one still
+  # turns this red. The publish jobs (publish-github-release, aur-bin,
+  # brew-tap, scoop-bucket) run on v* tags only and stay out of `needs`.
+  ci-result:
+    name: CI result
+    needs:
+      - lint
+      - edit-mode-e2e
+      - smoke
+      - linux
+      - linux-osr
+      - deny
+      - machete
+      - bundle-macos-cross
+      - linux-package
+      - macos-package
+      - windows-package
+      - flatpak
+      - snap
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: kryptic-sh/actions/ci-verdict@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: >-
+            bundle-macos-cross linux-package macos-package windows-package
+            flatpak snap
