@@ -60,7 +60,12 @@ whose inputs changed, judged from the PR's changed files. Not started.
     `--all-features` clippy compiles it), `apps/buffr-poc` (outside the
     workspace), the `wayr` workspace dependency and exclude comment in
     `Cargo.toml`, the `wayr_key_to_planned` name (section 5), and comments in
-    `.github/workflows/ci.yml` that still say Linux runs on wayr.
+    `.github/workflows/ci.yml` that still say Linux runs on wayr. wayr itself is
+    retired (2026-12-22): a final 0.2.2 carries the notice and the repo is
+    archived, and **every wayr version on crates.io is to be yanked once
+    buffr-modal's optional `wayr = "0.2"` dependency is gone** — Cargo locks
+    optional dependencies too, so yanking first would make buffr's
+    `cargo update` fail.
   - **Not checked yet:** what crcbl offers for each piece (windows, input,
     surfaces, text), whether CEF's off-screen frames and buffr-webkit's
     subsurface fit its model, and its platform coverage against buffr's Linux,
