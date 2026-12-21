@@ -844,8 +844,8 @@ jobs:
   macos-package:
     # Build the macOS .app + .dmg on a real macOS runner. Unsigned this
     # round; signing + notarization land in the eventual release workflow.
-    # Apple Silicon only — see pkg/homebrew/buffr.rb.in for why Intel Mac
-    # was dropped.
+    # Apple Silicon only — see "Why no Intel Mac" in README.md for why Intel
+    # Mac was dropped.
     #
     # A packaging dry run: runs on every push (main and tags) and
     # workflow_dispatch, not only on tags; the artifact is published on v*
@@ -1759,7 +1759,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: kryptic-sh/actions/ci-verdict@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
+      - uses: kryptic-sh/actions/ci-verdict@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: >-
