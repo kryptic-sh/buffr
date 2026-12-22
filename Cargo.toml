@@ -40,7 +40,7 @@ exclude = [
 default-members = ["apps/buffr", "apps/buffr-app", "apps/buffr-helper"]
 
 [workspace.package]
-version = "0.14.17"
+version = "0.15.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"

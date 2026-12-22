@@ -8,126 +8,85 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
 ### Breaking
 
-- **Timestamps are `jiff::Timestamp`, not `chrono::DateTime<Utc>`**, because
-  chrono is unmaintained (RUSTSEC-2026-0543). This changes the public fields,
-  arguments and return values that carried one in `buffr-core`, `buffr-history`,
-  `buffr-bookmarks` and `buffr-downloads`, and `buffr_store::ts_to_dt`, whose
-  `buffr-store` feature is renamed from `chrono` to `jiff`. `ts_to_dt` now
-  returns the epoch for a time past jiff's range (years -9999 to 9999). None of
-  these crates is published to crates.io.
-- Existing profiles load as before, and an older buffr reads the update cache
-  and crash reports this one writes. `--list-history`, `--search-history`,
-  `--list-crashes` and `--update-status` still print times with `+00:00`, but a
-  fraction of a second no longer ends in padding zeros.
+- **The timestamps in `buffr-core`, `buffr-history`, `buffr-bookmarks` and
+  `buffr-downloads` are `jiff::Timestamp`, not `chrono::DateTime<Utc>`** (chrono
+  is unmaintained, RUSTSEC-2026-0543). `buffr_store::ts_to_dt` returns one too,
+  giving the epoch for a time outside jiff's years -9999 to 9999, and the
+  `buffr-store` feature `chrono` is now `jiff`. None of these crates is
+  published to crates.io.
 
 ### Added
 
 - **`buffr --completions <SHELL>` and `buffr --man`** print a completion script
-  (bash, zsh, fish, powershell or elvish) and the man page. Both cover the
-  supervisor's flags and the browser's, and start no browser.
-- The deb, rpm, AUR `buffr-bin`, source PKGBUILD and Homebrew cask install the
-  man page and the bash, zsh and fish completions. The tarball and the macOS app
-  bundle carry the same four files, the snap registers the bash completion, and
-  the Scoop manifest says how to enable the PowerShell one. The cask puts no
-  `buffr` on `PATH`, so its completions apply only once the app's
-  `Contents/MacOS` is on it.
+  (bash, zsh, fish, PowerShell or elvish) and the man page. Both cover the
+  supervisor's flags and the browser's.
+- The deb, rpm, AUR `buffr-bin` and Homebrew cask install the man page and the
+  bash, zsh and fish completions. The tarball and `Buffr.app` carry the same
+  four files, the snap registers the bash completion, and the Scoop manifest
+  says how to enable the PowerShell one. The cask puts no `buffr` on `PATH`, so
+  its completions apply only once the app's `Contents/MacOS` is on it.
 
 ### Changed
 
+- **The bundled Chromium moves from CEF 152 to CEF 156** (the `cef` crate to
+  156.7.0). A source checkout that already holds a CEF 152 tree must delete
+  `vendor/cef/<platform>/` and run `cargo xtask fetch-cef` again.
 - **HTTPS requests buffr makes itself use aws-lc-rs for TLS instead of ring**
-  (the update check, Copy Image and view-source), following ureq 3.6.0, and
-  offer the hybrid post-quantum key exchange X25519MLKEM768. Pages load through
-  CEF and are unaffected. Building from source on Windows on ARM64 now needs
-  `clang-cl` instead of `clang`.
-- **Every package describes buffr the same way, from Cargo.toml.** The deb, rpm,
-  AUR `buffr-bin`, Homebrew cask, Scoop manifest, snap, Flatpak (AppStream
-  metainfo), MSI and desktop entry now all say "Vim-inspired, GPU-accelerated
-  web browser built on CEF" (each carried its own text) and link
-  `https://www.kryptic.sh/projects/buffr/` as the homepage (they linked
-  `buffr.kryptic.sh`, `kryptic.sh` or the GitHub repository, by channel). The
-  long description of the deb, rpm, snap and metainfo is one shared paragraph.
-- The AUR package's description is that text plus " (binary release)", and
-  prerelease tags (`v1.2.3-rc1`) no longer publish to the AUR, which cannot hold
-  a hyphen in a version.
-- **The maintainer is `mxaddict <mxaddict@kryptic.sh>`** in the AUR package (was
-  `kryptic.sh <hello at kryptic dot sh>`), the deb and rpm, the MSI's publisher
-  and the AppStream developer (were `kryptic.sh`), the snap's contact (was
-  `hello@kryptic.sh`) and the macOS bundles' copyright line. The AUR
-  repository's own `LICENSE` (0BSD, for the package sources) names the same
-  copyright holder.
-- `buffr -h` shows the package description; `buffr --help` still explains the
-  crash-restart supervisor. It no longer says that only Linux and macOS are
-  supervised, or that the heartbeat is a Unix socket on every platform, and it
-  now says that other arguments go to the browser.
-- The source-build PKGBUILD is written to `target/dist/linux/PKGBUILD` by
-  `cargo xtask package-linux`, with the release's version. The copy committed in
-  `pkg/aur/PKGBUILD` is gone: it was not published and had fallen behind at
-  0.14.6.
-- Updated the `hjkl-*` crates (`hjkl-engine`, `hjkl-buffer`, `hjkl-vim`,
-  `hjkl-clipboard`, `hjkl-config`, `hjkl-splash` and `hjkl-bonsai`) from 0.41 to
-  0.46.0 together, which brings hjkl's vim-compatibility fixes (operators,
-  motions, text objects and folds; hjkl's changelog lists them) to edit mode.
-- Updated the embedded Chromium from CEF 152 to CEF 156: the `cef` crate moves
-  to 156.7.0, and `cargo xtask fetch-cef` vendors the matching libcef 156
-  runtime. Recent 156 builds ship as `.tar.xz` rather than `.tar.bz2`, so
-  `fetch-cef` now unpacks both, picking the decoder from the archive's file name
-  and refusing any other suffix before it downloads.
+  (the update check, Copy Image and view-source) and offer the hybrid
+  post-quantum key exchange X25519MLKEM768. Pages load through CEF and are
+  unaffected. Building from source on Windows on ARM64 now needs `clang-cl`
+  instead of `clang`.
+- **Packages share one description, homepage and maintainer:** "Vim-inspired,
+  GPU-accelerated web browser built on CEF",
+  `https://www.kryptic.sh/projects/buffr/` and `mxaddict <mxaddict@kryptic.sh>`
+  (the maintainer was `kryptic.sh`).
+- `--list-history`, `--search-history`, `--list-crashes` and `--update-status`
+  still print times with `+00:00`, but a fraction of a second no longer ends in
+  padding zeros. Existing profiles load as before, and an older buffr reads the
+  update cache and crash reports this one writes.
+
+### Removed
+
+- `pkg/aur/PKGBUILD` is gone from the repository. `cargo xtask package-linux`
+  writes the source-build PKGBUILD to `target/dist/linux/PKGBUILD`, with the
+  release's version.
 
 ### Fixed
 
+- **Copy and paste:** on Linux, holding a copied selection no longer wakes buffr
+  20 times a second; on Windows, a clipboard that another program is holding is
+  retried instead of failing at once.
+- **`Buffr.app` and its helper bundles declare macOS 13 (Ventura) as their
+  minimum.** They said 12.0, but the bundled Chromium needs 13, which the
+  Homebrew cask already required; macOS 12 now refuses to open them.
+- The Homebrew cask's `depends_on macos:` uses `:ventura`, so Homebrew 7 no
+  longer warns about it.
+- **Every package ships buffr's license text**; none did before.
+- `buffr -h` and `--help` no longer say the crash-restart supervisor runs on
+  only Linux, or only Linux and macOS, and `--help` says that other arguments go
+  to the browser.
 - `--purge-crashes` panicked with a very large
   `crash_reporter.purge_after_days`; it now deletes nothing.
-
-- **`cargo build` stages the CEF runtime next to the binaries again with Cargo
-  1.100 and later.** Cargo 1.100 nests build-script output one directory deeper,
-  so `buffr-cef`'s build script copied `libcef`, `chrome-sandbox` and the macOS
-  framework into `target/<profile>/build/` instead of `target/<profile>/`, and
-  `cargo run` could not find them.
-
-- **The Homebrew cask's `depends_on macos:` uses `:ventura`** instead of the
-  `">= :ventura"` string form, which Homebrew 7 deprecates and warns about
-  whenever the tap loads.
-- **`Buffr.app` and its helper bundles require macOS 13 (Ventura).** Their
-  `LSMinimumSystemVersion` said 12.0, but CEF 156 (Chromium 151 and later) needs
-  macOS 13, which the Homebrew cask already required. macOS 12 now refuses to
-  open it.
-- **Every package ships buffr's license text.** `LICENSE` is in the tarball, the
-  deb and rpm (`/opt/buffr/LICENSE`), the AUR packages
-  (`/usr/share/licenses/<package>/LICENSE`), `Buffr.app`
-  (`Contents/Resources/LICENSE`), the MSI and the Windows zip; none had it.
+- Building with Cargo 1.100 or later stages the CEF runtime next to the binaries
+  again, so `cargo run` finds it.
+- `cargo xtask fetch-cef` no longer fails with `timeout: receive body` when the
+  download takes more than a minute.
 
 ### Security
 
-- Updated `rusqlite` to 0.42.0, whose `libsqlite3-sys` 0.40.0 bundles a SQLite
-  past RUSTSEC-2026-0459 (CVE-2026-119375): older bundled SQLite could return
-  uninitialized page-cache memory when opening a database next to a `-wal` file
-  with a different page size. buffr's history, bookmarks, downloads and other
-  profile stores use that bundled SQLite.
-- Updated `rustls-webpki` 0.103.15 → 0.103.16 for RUSTSEC-2026-0382 and
-  `webpki-roots` 1.0.9 → 1.0.11 for RUSTSEC-2026-0381, which stop trusting
-  certificate paths through distrusted emSign intermediates and drop the emSign
-  ECC Root CA - G3. `webpki-roots` is `ureq`'s root store, behind update checks,
-  view-source and image copy.
-- Updated `rustls` to 0.23.46 (via `ureq`, the HTTP client behind update checks,
-  view-source and image copy), closing RUSTSEC-2026-0346, RUSTSEC-2026-0347,
-  RUSTSEC-2026-0348 and RUSTSEC-2026-0349: TLS secrets in `Debug` output, data
-  sent after an ECH rejection, 1 GiB Brotli certificate decompression before
-  authentication, and a ServerHello downgrade to classical key exchange.
-- Dropped the unused `zbus` dependency from `buffr-core` and `buffr-cef` (no
-  code called it), which also clears RUSTSEC-2026-0370, RUSTSEC-2026-0371 and
-  RUSTSEC-2026-0372: `zvariant`, `zbus_names` and `zvariant_derive` are no
-  longer maintained on their own since zbus 6 merged them in.
-- Updated `serde_json` 1.0.154 → 1.0.157, closing RUSTSEC-2026-0649 (a
-  `RawValue` deserialized from a map skipped JSON validation), RUSTSEC-2026-0650
-  (parsing a `Value` from untrusted input could overflow the stack) and
-  RUSTSEC-2026-0659 (a `bool` map key could produce a non-UTF-8 error message).
-  buffr parses its injected scripts' console messages and update checks' GitHub
-  release responses with it.
-- Updated `url` 2.5.8 → 2.5.9, closing RUSTSEC-2026-0592: `Url::origin()`
-  overflowed the stack on nested `blob:` URLs. buffr parses page, bookmark,
-  history and zoom URLs with it.
+- **SQLite**, behind the profile stores: `rusqlite` 0.42.0 bundles a SQLite past
+  RUSTSEC-2026-0459 (CVE-2026-119375), where opening a database beside a crafted
+  `-wal` file could read uninitialized memory.
+- **TLS**, behind the update check, Copy Image and view-source: `rustls-webpki`
+  0.103.17 and `webpki-roots` 1.0.12 stop trusting distrusted emSign
+  intermediates and drop the emSign ECC Root CA - G3 (RUSTSEC-2026-0381, -0382).
+- Updated past advisories in code buffr doesn't use: `rustls` (RUSTSEC-2026-0346
+  to -0349), `serde_json` (RUSTSEC-2026-0649, -0650, -0659) and `url`
+  (RUSTSEC-2026-0592).
 
 ## [0.14.17] - 2026-09-15
 
@@ -2614,7 +2573,8 @@ keybindings, GPU-accelerated chrome compositor, and per-origin data layers
   layer. Buffr consumes only editor-level APIs, so this is a transparent pin
   bump — no source changes required.
 
-[Unreleased]: https://github.com/kryptic-sh/buffr/compare/v0.14.17...HEAD
+[Unreleased]: https://github.com/kryptic-sh/buffr/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/kryptic-sh/buffr/compare/v0.14.17...v0.15.0
 [0.14.17]: https://github.com/kryptic-sh/buffr/compare/v0.14.16...v0.14.17
 [0.14.16]: https://github.com/kryptic-sh/buffr/compare/v0.14.15...v0.14.16
 [0.14.15]: https://github.com/kryptic-sh/buffr/compare/v0.14.14...v0.14.15
