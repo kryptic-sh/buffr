@@ -2524,6 +2524,15 @@ mod tests {
         }
     }
 
+    /// An empty `out` directory under `tmp` to extract into. `fetch_cef`
+    /// creates its vendor dir before extracting, and `tar`'s `unpack_in`
+    /// canonicalizes the destination, so it has to exist.
+    fn extraction_dest(tmp: &TempDir) -> PathBuf {
+        let dest = tmp.path().join("out");
+        fs::create_dir_all(&dest).unwrap();
+        dest
+    }
+
     /// A one-file tar holding `contents` at `cef_binary_test/Release/libcef.so`.
     fn one_file_tar(contents: &[u8]) -> Vec<u8> {
         let mut header = tar::Header::new_gnu();
@@ -2585,7 +2594,7 @@ mod tests {
                 compressed(compression, &one_file_tar(contents)),
             )
             .unwrap();
-            let dest = tmp.path().join("out");
+            let dest = extraction_dest(&tmp);
             extract_archive(&archive_path, compression, &dest)
                 .unwrap_or_else(|e| panic!("{compression:?} archive must extract: {e:#}"));
             assert_eq!(
@@ -2608,7 +2617,7 @@ mod tests {
             let tmp = tempdir();
             let archive_path = tmp.path().join("cef.tar.xz");
             fs::write(&archive_path, xz_compressed(&one_file_tar(contents), check)).unwrap();
-            let dest = tmp.path().join("out");
+            let dest = extraction_dest(&tmp);
             extract_archive(&archive_path, ArchiveCompression::Xz, &dest)
                 .unwrap_or_else(|e| panic!("xz with {check:?} must extract: {e:#}"));
             assert_eq!(
@@ -2663,7 +2672,7 @@ mod tests {
         let err = extract_archive(
             &archive_path,
             ArchiveCompression::Xz,
-            &tmp.path().join("out"),
+            &extraction_dest(&tmp),
         )
         .unwrap_err();
         // lzma-rust2 reports the cap as `io::ErrorKind::OutOfMemory`; a
@@ -2698,15 +2707,16 @@ mod tests {
             let tmp = tempdir();
             let archive_path = tmp.path().join(archive_file_name(compression));
             fs::write(&archive_path, compressed(compression, &header)).unwrap();
-            let dest = tmp.path().join("out");
+            let dest = extraction_dest(&tmp);
             let err = extract_archive(&archive_path, compression, &dest).unwrap_err();
             assert!(
                 err.to_string().contains("cap"),
                 "expected a size-cap error for {compression:?}, got: {err}"
             );
-            assert!(
-                !dest.exists(),
-                "{compression:?} bomb wrote to {}",
+            assert_eq!(
+                fs::read_dir(&dest).unwrap().count(),
+                0,
+                "{compression:?} bomb wrote into {}",
                 dest.display()
             );
         }
