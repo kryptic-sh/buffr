@@ -325,6 +325,16 @@ methods instead of cutting a range. The natural groups:
 
 ## 6. Found while cleaning up, not actioned
 
+- **`cef-dll-sys` downloads its own libcef beside the vendored one.**
+  (2026-12-22, found by reading, no build log checked.) Its build script accepts
+  `CEF_PATH` only when the directory holds an `archive.json` naming the version
+  the crate expects; otherwise it prints "CEF_PATH is invalid" and downloads
+  that version. `cargo xtask fetch-cef` writes no such file, and it takes the
+  newest stable build of the major version, which need not be the crate's
+  (156.0.35 against 156.0.31 now). So a clean build fetches CEF twice and links
+  one build while shipping another of the same API version. To settle it, read a
+  packaging job's build output first; then have `fetch-cef` take the crate's
+  exact version and write `archive.json`.
 - **The `fuzz`, `crates/buffr-webkit` and `apps/buffr-poc` lockfiles are
   stale.** `cargo metadata --locked` refuses all of them, and none contains
   `buffr-cli` or an app crate. `fuzz.yml` runs `cargo fuzz run` without
