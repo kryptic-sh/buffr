@@ -36,6 +36,11 @@ and this project adheres to
 
 ### Changed
 
+- **HTTPS requests buffr makes itself use aws-lc-rs for TLS instead of ring**
+  (the update check, Copy Image and view-source), following ureq 3.6.0, and
+  offer the hybrid post-quantum key exchange X25519MLKEM768. Pages load through
+  CEF and are unaffected. Building from source on Windows on ARM64 now needs
+  `clang-cl` instead of `clang`.
 - **Every package describes buffr the same way, from Cargo.toml.** The deb, rpm,
   AUR `buffr-bin`, Homebrew cask, Scoop manifest, snap, Flatpak (AppStream
   metainfo), MSI and desktop entry now all say "Vim-inspired, GPU-accelerated
@@ -65,7 +70,7 @@ and this project adheres to
   0.46.0 together, which brings hjkl's vim-compatibility fixes (operators,
   motions, text objects and folds; hjkl's changelog lists them) to edit mode.
 - Updated the embedded Chromium from CEF 152 to CEF 156: the `cef` crate moves
-  to 156.6.0, and `cargo xtask fetch-cef` vendors the matching libcef 156
+  to 156.7.0, and `cargo xtask fetch-cef` vendors the matching libcef 156
   runtime. Recent 156 builds ship as `.tar.xz` rather than `.tar.bz2`, so
   `fetch-cef` now unpacks both, picking the decoder from the archive's file name
   and refusing any other suffix before it downloads.

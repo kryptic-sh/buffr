@@ -91,13 +91,13 @@ timestamp is only millisecond-precise, so the counter (and an `O_EXCL`-style
 millisecond from overwriting each other's report.
 
 CEF's `BrowserProcessHandler` does **not** expose an `on_uncaught_exception`
-callback in the libcef buffr links (`156.0.30`, via the `cef` crate `156.x`) —
-the only `on_uncaught_exception` is on the renderer- process
-`RenderProcessHandler` and only fires for V8 exceptions (JavaScript errors).
-Native CEF crashes are caught by Chromium's internal crashpad/ breakpad
-pipeline, which buffr does not currently configure (it requires a
-`crashpad_handler` binary plus a symbol-server URL — both Phase 7 work). Phase 6
-ships the panic-hook reporter only.
+callback in libcef 156 (the line the `cef` crate `156.x` binds) — the only
+`on_uncaught_exception` is on the renderer- process `RenderProcessHandler` and
+only fires for V8 exceptions (JavaScript errors). Native CEF crashes are caught
+by Chromium's internal crashpad/ breakpad pipeline, which buffr does not
+currently configure (it requires a `crashpad_handler` binary plus a
+symbol-server URL — both Phase 7 work). Phase 6 ships the panic-hook reporter
+only.
 
 Reports are kept locally. Inspect them by hand:
 

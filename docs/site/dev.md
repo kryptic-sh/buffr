@@ -12,7 +12,9 @@
   `libxshmfence1`, `libdrm2`, `libgbm1`, `libpango-1.0`, `libasound2`,
   `libx11-xcb1`, `libcups2`, `libxss1`, `libxtst6`.
 - macOS 13+, Xcode command-line tools.
-- Windows 10+, MSVC build tools.
+- Windows 10+, MSVC build tools. Windows on ARM64 also needs `clang-cl` (the
+  "C++ Clang Compiler for Windows" component of Visual Studio Build Tools), for
+  `aws-lc-sys`, the C library under the TLS provider.
 
 For a Mac-specific first-run checklist, including Homebrew packages and the
 plain `cargo run` CEF layout, see
@@ -45,7 +47,7 @@ cargo run --bin buffr
 - `--version <PREFIX>` — version prefix to match in the Spotify CDN
   (`index.json`). Defaults to `CEF_VERSION_PREFIX` in `xtask/src/main.rs`, which
   must match the libcef version the `cef` crate binds. That pairing is
-  load-bearing: `cef 156.x` wraps libcef `156.0.30`, so the prefix is `156.`.
+  load-bearing: `cef 156.x` wraps libcef `156`, so the prefix is `156.`.
 
 Override the CEF tree location with `CEF_PATH=...` (mirrors
 `tauri-apps/cef-rs`). When unset, `crates/buffr-cef/build.rs` falls back to
