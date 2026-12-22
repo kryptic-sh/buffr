@@ -23,7 +23,7 @@
 //!   `in_flight`. Terminal states freeze `received_bytes`.
 //! - All terminal recorders ([`Downloads::record_completed`],
 //!   [`Downloads::record_canceled`], [`Downloads::record_failed`]) set
-//!   `finished_at = Utc::now()` in the same transaction.
+//!   `finished_at = Timestamp::now()` in the same transaction.
 //! - [`Downloads::clear_completed`] only deletes `Completed` rows —
 //!   `Failed`/`Canceled` are kept around for user inspection.
 //!
@@ -38,7 +38,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use buffr_store::ts_to_dt;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -105,8 +105,8 @@ pub struct Download {
     pub total_bytes: Option<u64>,
     pub received_bytes: u64,
     pub status: DownloadStatus,
-    pub started_at: DateTime<Utc>,
-    pub finished_at: Option<DateTime<Utc>>,
+    pub started_at: Timestamp,
+    pub finished_at: Option<Timestamp>,
     pub full_path: Option<String>,
     pub failure: Option<String>,
 }
@@ -207,7 +207,7 @@ impl Downloads {
             );
             return Ok(DownloadId(id));
         }
-        let now = Utc::now().timestamp();
+        let now = Timestamp::now().as_second();
         // SQLite stores u64 as i64 — total_bytes never realistically
         // exceeds i64::MAX so we cast through.
         let total_i64 = total_bytes.map(|n| n as i64);
@@ -258,7 +258,7 @@ impl Downloads {
     /// `finished_at`, and record the final on-disk path.
     pub fn record_completed(&self, id: DownloadId, full_path: &Path) -> Result<(), DownloadError> {
         let conn = self.conn.lock().map_err(|_| DownloadError::Poisoned)?;
-        let now = Utc::now().timestamp();
+        let now = Timestamp::now().as_second();
         let path_str = full_path.to_string_lossy().into_owned();
         conn.execute(
             "UPDATE downloads SET status = ?1, finished_at = ?2, full_path = ?3 \
@@ -272,7 +272,7 @@ impl Downloads {
     /// `finished_at`.
     pub fn record_canceled(&self, id: DownloadId) -> Result<(), DownloadError> {
         let conn = self.conn.lock().map_err(|_| DownloadError::Poisoned)?;
-        let now = Utc::now().timestamp();
+        let now = Timestamp::now().as_second();
         conn.execute(
             "UPDATE downloads SET status = ?1, finished_at = ?2 WHERE id = ?3",
             params![DownloadStatus::Canceled.as_str(), now, id.0],
@@ -284,7 +284,7 @@ impl Downloads {
     /// record the failure reason.
     pub fn record_failed(&self, id: DownloadId, reason: &str) -> Result<(), DownloadError> {
         let conn = self.conn.lock().map_err(|_| DownloadError::Poisoned)?;
-        let now = Utc::now().timestamp();
+        let now = Timestamp::now().as_second();
         conn.execute(
             "UPDATE downloads SET status = ?1, finished_at = ?2, failure = ?3 \
              WHERE id = ?4",
@@ -312,7 +312,7 @@ impl Downloads {
     /// columns the tick handler reads — `id`/`status` for the terminal
     /// gate, `received_bytes`/`total_bytes` for the unchanged-bytes skip,
     /// `suggested_name` for the completion/failure notices. Hydrating the
-    /// full 12-column row (5 Strings + a DateTime per tick) just to read
+    /// full 12-column row (5 Strings + a Timestamp per tick) just to read
     /// these was the dominant cost of every in-flight tick (perf §14-6).
     pub fn tick_row_by_cef_id(
         &self,

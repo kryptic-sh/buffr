@@ -8,6 +8,20 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Breaking
+
+- **Timestamps are `jiff::Timestamp`, not `chrono::DateTime<Utc>`**, because
+  chrono is unmaintained (RUSTSEC-2026-0543). This changes the public fields,
+  arguments and return values that carried one in `buffr-core`, `buffr-history`,
+  `buffr-bookmarks` and `buffr-downloads`, and `buffr_store::ts_to_dt`, whose
+  `buffr-store` feature is renamed from `chrono` to `jiff`. `ts_to_dt` now
+  returns the epoch for a time past jiff's range (years -9999 to 9999). None of
+  these crates is published to crates.io.
+- Existing profiles load as before, and an older buffr reads the update cache
+  and crash reports this one writes. `--list-history`, `--search-history`,
+  `--list-crashes` and `--update-status` still print times with `+00:00`, but a
+  fraction of a second no longer ends in padding zeros.
+
 ### Added
 
 - **`buffr --completions <SHELL>` and `buffr --man`** print a completion script
@@ -57,6 +71,9 @@ and this project adheres to
   and refusing any other suffix before it downloads.
 
 ### Fixed
+
+- `--purge-crashes` panicked with a very large
+  `crash_reporter.purge_after_days`; it now deletes nothing.
 
 - **`cargo build` stages the CEF runtime next to the binaries again with Cargo
   1.100 and later.** Cargo 1.100 nests build-script output one directory deeper,

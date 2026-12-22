@@ -59,27 +59,6 @@ whose inputs changed, judged from the PR's changed files. Not started.
     surfaces, text), whether CEF's off-screen frames and buffr-webkit's
     subsurface fit its model, and its platform coverage against buffr's Linux,
     macOS and Windows builds. Size that before planning phases.
-- **Replace chrono with jiff.** (2026-11-28.) **The owner decided (2026-12-22):
-  migrate to jiff before buffr's next release.** RUSTSEC-2026-0543 (2026-09-14)
-  marks every chrono version unmaintained, with no patched release. Its
-  maintainer soft-deprecated chrono and chrono-tz in chronotope/chrono#1768 and
-  recommends jiff (1.0 since; the advisory waited for it); the advisory also
-  lists `time`. kryptic-sh/lyr is moving to jiff on the owner's call
-  (2026-11-28); kryptic-sh/infr dropped chrono for the C library's `strftime`
-  instead, since it used one function. Here chrono is a workspace dependency
-  (`serde`, `clock`) of buffr-bookmarks, buffr-core, buffr-downloads,
-  buffr-history and buffr-store (optional, `chrono` feature, for
-  `buffr_store::ts_to_dt`), used as `DateTime<Utc>` with `Utc::now` and
-  `chrono::Duration` arithmetic. Only those crates name chrono; the app, the CEF
-  and the WebKit crates have no direct use. The jiff equivalent is
-  `jiff::Timestamp` with `jiff::SignedDuration`. Until it is gone, `deny.toml`
-  ignores RUSTSEC-2026-0543 (an `[advisories] ignore` entry with a reason, as
-  sqeel and tikr do), since the advisory fails `cargo deny check advisories` and
-  so CI's cargo-deny check; dropping chrono means removing that entry in the
-  same change, and confirming `cargo tree -i chrono` is empty first. Open before
-  deciding: whether anything persisted or sent over IPC is chrono's serde form
-  of `DateTime<Utc>`, and whether jiff's `Timestamp` serde reads it back (not
-  checked).
 
 ## 1. Needs a product decision
 
@@ -349,12 +328,13 @@ methods instead of cutting a range. The natural groups:
 - **The `fuzz`, `crates/buffr-webkit` and `apps/buffr-poc` lockfiles are
   stale.** `cargo metadata --locked` refuses all of them, and none contains
   `buffr-cli` or an app crate. `fuzz.yml` runs `cargo fuzz run` without
-  `--locked` and CI builds neither of the other two, so nothing turns red.
-  Refreshing takes a networked `cargo metadata --manifest-path <its Cargo.toml>`
-  for each and committing the result; `buffr-poc` also needs a `wayr` checkout
-  beside this repo (its path dependency). That moves more than the workspace's
-  own versions (an offline try on `fuzz` added `aws-lc-rs`), so check it with a
-  fuzz run, and the other two with builds on a machine that has WPE WebKit.
+  `--locked` and CI builds neither of the other two, so nothing turns red. All
+  three also still lock chrono (RUSTSEC-2026-0543). Refreshing takes a networked
+  `cargo metadata --manifest-path <its Cargo.toml>` for each and committing the
+  result; `buffr-poc` also needs a `wayr` checkout beside this repo (its path
+  dependency). That moves more than the workspace's own versions (an offline try
+  on `fuzz` added `aws-lc-rs`), so check it with a fuzz run, and the other two
+  with builds on a machine that has WPE WebKit.
 - **The Homebrew cask puts no `buffr` on `PATH`.** It installs the man page and
   completions for the command, but `pkg/homebrew/buffr.rb.in` has no `binary`
   stanza. A bare one is likely not enough: `resolve_child_bin` in

@@ -39,6 +39,7 @@ tempfile.workspace = true
 wgpu.workspace = true
 pollster.workspace = true
 bytemuck.workspace = true
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ctrlc = "3.5.2"

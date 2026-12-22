@@ -15,9 +15,9 @@ rusqlite = { workspace = true, features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 tracing = "0.1"
-chrono = { workspace = true, features = ["serde", "clock"] }
+jiff = { workspace = true, features = ["serde", "std"] }
 url = "2"
-buffr-store = { workspace = true, features = ["chrono"] }
+buffr-store = { workspace = true, features = ["jiff"] }
 
 [dev-dependencies]
 # Only for the DEFAULT_SKIP_SCHEMES sync test — the runtime default lives in

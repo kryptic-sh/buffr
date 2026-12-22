@@ -38,14 +38,14 @@ use std::backtrace::Backtrace;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use chrono::{DateTime, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// One captured panic. Pretty-printed JSON on disk.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CrashReport {
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: Timestamp,
     pub buffr_version: String,
     pub os: String,
     pub display_server: String,
@@ -159,7 +159,10 @@ impl CrashReporter {
         if !dir.exists() {
             return Ok(0);
         }
-        let cutoff = Utc::now() - chrono::Duration::days(i64::from(days));
+        // An age reaching past the earliest representable instant leaves
+        // nothing old enough to delete.
+        let age = SignedDuration::from_hours(24 * i64::from(days));
+        let cutoff = Timestamp::now().checked_sub(age).unwrap_or(Timestamp::MIN);
         let mut removed = 0usize;
         for (path, parsed) in read_reports(dir)? {
             if parsed.timestamp < cutoff {
@@ -219,7 +222,7 @@ fn build_report(info: &std::panic::PanicHookInfo<'_>) -> CrashReport {
     let bt = Backtrace::force_capture();
     let backtrace: Vec<String> = format!("{bt}").lines().map(|s| s.to_string()).collect();
     CrashReport {
-        timestamp: Utc::now(),
+        timestamp: Timestamp::now(),
         buffr_version: env!("CARGO_PKG_VERSION").to_string(),
         os: detect_os(),
         display_server: detect_display_server(),
@@ -275,7 +278,7 @@ fn write_report(dir: &Path, report: &CrashReport) -> Result<(), CrashError> {
     // process sharing the directory).
     let stamp = report
         .timestamp
-        .format("%Y-%m-%dT%H-%M-%S%.3fZ")
+        .strftime("%Y-%m-%dT%H-%M-%S%.3fZ")
         .to_string();
     let json = serde_json::to_string_pretty(report).map_err(|source| CrashError::Json {
         path: dir.join(format!("{stamp}.json")),
@@ -319,7 +322,7 @@ mod tests {
 
     fn write_fixture(dir: &Path, age_days: i64, label: &str) -> PathBuf {
         let report = CrashReport {
-            timestamp: Utc::now() - chrono::Duration::days(age_days),
+            timestamp: Timestamp::now() - SignedDuration::from_hours(24 * age_days),
             buffr_version: "0.0.1".into(),
             os: "linux x86_64".into(),
             display_server: "x11".into(),
@@ -385,6 +388,15 @@ mod tests {
     }
 
     #[test]
+    fn purge_keeps_everything_when_the_age_predates_all_timestamps() {
+        let dir = tempdir().unwrap();
+        let old = write_fixture(dir.path(), 60, "old");
+        let removed = CrashReporter::purge_older_than(dir.path(), u32::MAX).unwrap();
+        assert_eq!(removed, 0);
+        assert!(old.exists());
+    }
+
+    #[test]
     fn purge_zero_when_dir_missing() {
         let dir = tempdir().unwrap();
         let removed = CrashReporter::purge_older_than(&dir.path().join("nope"), 30).unwrap();
@@ -405,7 +417,7 @@ mod tests {
     fn write_report_round_trip() {
         let dir = tempdir().unwrap();
         let report = CrashReport {
-            timestamp: Utc::now(),
+            timestamp: Timestamp::now(),
             buffr_version: "0.0.1".into(),
             os: "linux x86_64".into(),
             display_server: "x11".into(),
@@ -421,6 +433,90 @@ mod tests {
         assert_eq!(out[0].backtrace.len(), 2);
     }
 
+    /// 2026-03-04T05:06:07Z in unix seconds.
+    const FIXED_SECS: i64 = 1_772_600_767;
+
+    /// Reports written while `timestamp` was a chrono `DateTime<Utc>` hold
+    /// RFC 3339 with `Z` and as many groups of three fractional digits as
+    /// the instant needs.
+    #[test]
+    fn reads_reports_with_chrono_written_timestamps() {
+        for (written, nanos) in [
+            ("2026-03-04T05:06:07Z", 0),
+            ("2026-03-04T05:06:07.120Z", 120_000_000),
+            ("2026-03-04T05:06:07.123456Z", 123_456_000),
+            ("2026-03-04T05:06:07.123456789Z", 123_456_789),
+        ] {
+            let dir = tempdir().unwrap();
+            let json = format!(
+                r#"{{
+  "timestamp": "{written}",
+  "buffr_version": "0.14.17",
+  "os": "linux x86_64",
+  "display_server": "wayland",
+  "message": "boom",
+  "location": "src/lib.rs:42:5",
+  "backtrace": [
+    "frame 0"
+  ]
+}}"#
+            );
+            std::fs::write(dir.path().join("old.json"), json).unwrap();
+            let out = CrashReporter::list_crashes(dir.path());
+            assert_eq!(out.len(), 1, "{written}");
+            assert_eq!(
+                out[0].timestamp,
+                Timestamp::new(FIXED_SECS, nanos).unwrap(),
+                "{written}"
+            );
+        }
+    }
+
+    /// The written forms an older buffr has to read back, and the file
+    /// name, which keeps exactly three fractional digits.
+    #[test]
+    fn write_report_timestamp_and_file_name_forms() {
+        for (nanos, in_json, in_name) in [
+            (0, "2026-03-04T05:06:07Z", "2026-03-04T05-06-07.000Z_"),
+            (
+                120_000_000,
+                "2026-03-04T05:06:07.12Z",
+                "2026-03-04T05-06-07.120Z_",
+            ),
+            (
+                123_456_789,
+                "2026-03-04T05:06:07.123456789Z",
+                "2026-03-04T05-06-07.123Z_",
+            ),
+        ] {
+            let _guard = SEQ_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let dir = tempdir().unwrap();
+            let report = CrashReport {
+                timestamp: Timestamp::new(FIXED_SECS, nanos).unwrap(),
+                buffr_version: "0.0.1".into(),
+                os: "linux x86_64".into(),
+                display_server: "x11".into(),
+                message: "boom".into(),
+                location: None,
+                backtrace: vec![],
+            };
+            write_report(dir.path(), &report).unwrap();
+            let path = std::fs::read_dir(dir.path())
+                .unwrap()
+                .next()
+                .unwrap()
+                .unwrap()
+                .path();
+            let name = path.file_name().unwrap().to_str().unwrap();
+            assert!(name.starts_with(in_name), "{name}");
+            let json = std::fs::read_to_string(&path).unwrap();
+            assert!(
+                json.contains(&format!(r#""timestamp": "{in_json}""#)),
+                "{json}"
+            );
+        }
+    }
+
     #[test]
     fn write_report_does_not_clobber_same_millisecond_reports() {
         // Regression (M22): the filename used to be `<stamp>.json` with
@@ -428,7 +524,7 @@ mod tests {
         // reports carrying the same timestamp lost one.
         let _guard = SEQ_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = tempdir().unwrap();
-        let ts = Utc::now();
+        let ts = Timestamp::now();
         for i in 0..5 {
             let report = CrashReport {
                 timestamp: ts,
@@ -455,7 +551,7 @@ mod tests {
         let _guard = SEQ_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = tempdir().unwrap();
         let report = CrashReport {
-            timestamp: Utc::now(),
+            timestamp: Timestamp::now(),
             buffr_version: "0.0.1".into(),
             os: "linux x86_64".into(),
             display_server: "x11".into(),
@@ -465,7 +561,7 @@ mod tests {
         };
         let stamp = report
             .timestamp
-            .format("%Y-%m-%dT%H-%M-%S%.3fZ")
+            .strftime("%Y-%m-%dT%H-%M-%S%.3fZ")
             .to_string();
         // Pre-create the exact name the next sequence number will pick.
         let seq = REPORT_SEQ.load(Ordering::Relaxed);

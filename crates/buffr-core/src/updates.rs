@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::{SignedDuration, Timestamp};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -41,7 +41,7 @@ pub use buffr_config::UpdateConfig;
 pub struct ReleaseInfo {
     pub version: Version,
     pub tag: String,
-    pub published_at: DateTime<Utc>,
+    pub published_at: Timestamp,
     pub url: String,
     /// Release body (changelog excerpt). May be empty.
     pub body: String,
@@ -66,7 +66,7 @@ pub enum UpdateStatus {
     /// statusline renders this as `* upd?` (the `?` is the "we don't
     /// know if this is still current" hint).
     Stale {
-        last_checked: DateTime<Utc>,
+        last_checked: Timestamp,
         latest: ReleaseInfo,
     },
 }
@@ -117,7 +117,7 @@ impl HttpClient for UreqClient {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct CacheFile {
     /// Wall-clock instant of the last successful network query.
-    last_checked: Option<DateTime<Utc>>,
+    last_checked: Option<Timestamp>,
     /// Latest release as reported by the most recent network query.
     latest: Option<ReleaseInfo>,
     /// Versions the user has dismissed. Filtered at read time.
@@ -128,7 +128,7 @@ struct CacheFile {
 #[derive(Debug, Deserialize)]
 struct GithubRelease {
     tag_name: String,
-    published_at: DateTime<Utc>,
+    published_at: Timestamp,
     html_url: String,
     body: Option<String>,
 }
@@ -226,7 +226,7 @@ impl UpdateChecker {
         // sees the new state.
         let _guard = self.cache_lock.lock().ok();
         let mut cache = read_cache(&self.cache_path).unwrap_or_default();
-        cache.last_checked = Some(Utc::now());
+        cache.last_checked = Some(Timestamp::now());
         cache.latest = Some(release.clone());
         let _ = write_cache(&self.cache_path, &cache);
         self.resolve_status(&release, &cache.dismissed, false, cache.last_checked)
@@ -277,14 +277,14 @@ impl UpdateChecker {
         }
     }
 
-    fn is_stale(&self, last_checked: DateTime<Utc>) -> bool {
+    fn is_stale(&self, last_checked: Timestamp) -> bool {
         // Strictly greater-than. A check that landed exactly on the
         // boundary is "still fresh"; the next tick after that is
-        // stale. Wall-clock comparisons are coarse but the cache file
-        // never carries sub-second precision either.
-        let now = Utc::now();
-        let interval = chrono::Duration::hours(i64::from(self.config.check_interval_hours));
-        now.signed_duration_since(last_checked) > interval
+        // stale. `last_checked` keeps the clock's sub-second digits,
+        // which are far finer than an interval counted in hours.
+        let now = Timestamp::now();
+        let interval = SignedDuration::from_hours(i64::from(self.config.check_interval_hours));
+        now.duration_since(last_checked) > interval
     }
 
     fn resolve_status(
@@ -292,7 +292,7 @@ impl UpdateChecker {
         release: &ReleaseInfo,
         dismissed: &[Version],
         stale: bool,
-        last_checked: Option<DateTime<Utc>>,
+        last_checked: Option<Timestamp>,
     ) -> UpdateStatus {
         let dismissed_match = dismissed.iter().any(|v| v == &release.version);
         if release.version <= self.current || dismissed_match {
@@ -302,7 +302,7 @@ impl UpdateChecker {
         }
         if stale {
             return UpdateStatus::Stale {
-                last_checked: last_checked.unwrap_or_else(Utc::now),
+                last_checked: last_checked.unwrap_or_else(Timestamp::now),
                 latest: release.clone(),
             };
         }
@@ -512,7 +512,7 @@ mod tests {
         // Mutate the cache to backdate the timestamp by 48 hours.
         let mut cache: CacheFile =
             serde_json::from_slice(&std::fs::read(&chk.cache_path).unwrap()).unwrap();
-        cache.last_checked = Some(Utc::now() - chrono::Duration::hours(48));
+        cache.last_checked = Some(Timestamp::now() - SignedDuration::from_hours(48));
         write_cache(&chk.cache_path, &cache).unwrap();
 
         match chk.check_cached() {
@@ -521,6 +521,61 @@ mod tests {
             }
             other => panic!("expected Stale, got {other:?}"),
         }
+    }
+
+    /// A cache written while the timestamps were chrono `DateTime<Utc>`
+    /// loads, and with no padding zeros in a fraction it is written back
+    /// as the same bytes.
+    #[test]
+    fn chrono_written_cache_round_trips() {
+        let written = r#"{
+  "last_checked": "2026-03-04T05:06:07.123456789Z",
+  "latest": {
+    "version": "0.1.0",
+    "tag": "v0.1.0",
+    "published_at": "2026-01-01T00:00:00Z",
+    "url": "https://github.com/kryptic-sh/buffr/releases/tag/v0.1.0",
+    "body": "changelog"
+  },
+  "dismissed": []
+}"#;
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("update-cache.json");
+        std::fs::write(&path, written).unwrap();
+        let cache = read_cache(&path).unwrap();
+        assert_eq!(
+            cache.last_checked,
+            Some(Timestamp::new(1_772_600_767, 123_456_789).unwrap())
+        );
+        assert_eq!(
+            cache.latest.as_ref().map(|r| r.published_at),
+            Some(Timestamp::from_second(1_767_225_600).unwrap())
+        );
+        write_cache(&path, &cache).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
+    }
+
+    /// chrono pads a fraction to groups of three digits and jiff does not,
+    /// so a padded one is written back shorter: the same instant, still in
+    /// RFC 3339 for an older buffr to read.
+    #[test]
+    fn padded_fraction_is_written_back_without_its_zeros() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("update-cache.json");
+        std::fs::write(
+            &path,
+            r#"{"last_checked":"2026-03-04T05:06:07.120Z","latest":null,"dismissed":[]}"#,
+        )
+        .unwrap();
+        write_cache(&path, &read_cache(&path).unwrap()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            r#"{
+  "last_checked": "2026-03-04T05:06:07.12Z",
+  "latest": null,
+  "dismissed": []
+}"#
+        );
     }
 
     #[test]

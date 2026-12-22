@@ -36,7 +36,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use buffr_store::ts_to_dt;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use regex::Regex;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
@@ -70,8 +70,8 @@ pub struct Bookmark {
     pub url: String,
     pub title: Option<String>,
     pub tags: Vec<String>,
-    pub added: DateTime<Utc>,
-    pub modified: DateTime<Utc>,
+    pub added: Timestamp,
+    pub modified: Timestamp,
 }
 
 /// Errors surfaced from [`Bookmarks`]. `rusqlite::Error` is wrapped via
@@ -177,7 +177,7 @@ impl Bookmarks {
         if title.is_none() && tags.is_none() {
             return Ok(false);
         }
-        let now = Utc::now().timestamp();
+        let now = Timestamp::now().as_second();
         let mut conn = self.conn.lock().map_err(|_| BookmarkError::Poisoned)?;
         let tx = conn.transaction()?;
 
@@ -653,7 +653,7 @@ fn add_in_tx(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned);
-    let now = Utc::now().timestamp();
+    let now = Timestamp::now().as_second();
 
     let existing: Option<i64> = {
         let mut stmt = tx.prepare_cached("SELECT id FROM bookmarks WHERE url = ?1")?;

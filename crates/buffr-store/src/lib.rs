@@ -139,14 +139,12 @@ pub fn latest_version(migrations: &[&str]) -> i64 {
 /// Decode unix-epoch seconds into a UTC timestamp. Out-of-range values
 /// clamp to the epoch rather than panicking — a corrupt row shouldn't
 /// take the browser down.
-#[cfg(feature = "chrono")]
-pub fn ts_to_dt(secs: i64) -> chrono::DateTime<chrono::Utc> {
-    use chrono::{DateTime, Utc};
-    DateTime::<Utc>::from_timestamp(secs, 0)
-        .unwrap_or_else(|| DateTime::<Utc>::from_timestamp(0, 0).expect("epoch is in range"))
+#[cfg(feature = "jiff")]
+pub fn ts_to_dt(secs: i64) -> jiff::Timestamp {
+    jiff::Timestamp::from_second(secs).unwrap_or(jiff::Timestamp::UNIX_EPOCH)
 }
 
-/// Wall-clock unix-epoch seconds. For stores that don't want chrono.
+/// Wall-clock unix-epoch seconds. For stores that don't want jiff.
 pub fn current_unix_time() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -226,12 +224,16 @@ mod tests {
         assert_eq!(busy, 10_000);
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "jiff")]
     #[test]
     fn ts_to_dt_clamps_out_of_range() {
-        assert_eq!(ts_to_dt(0).timestamp(), 0);
-        assert_eq!(ts_to_dt(i64::MAX).timestamp(), 0);
-        assert_eq!(ts_to_dt(1_700_000_000).timestamp(), 1_700_000_000);
+        assert_eq!(ts_to_dt(0).as_second(), 0);
+        assert_eq!(ts_to_dt(i64::MAX).as_second(), 0);
+        assert_eq!(ts_to_dt(i64::MIN).as_second(), 0);
+        // The first second past jiff's range.
+        let past_max = jiff::Timestamp::MAX.as_second() + 1;
+        assert_eq!(ts_to_dt(past_max).as_second(), 0);
+        assert_eq!(ts_to_dt(1_700_000_000).as_second(), 1_700_000_000);
     }
 
     #[test]

@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use buffr_cli::Cli;
 use buffr_config::{Config, ConfigSource};
 use buffr_permissions::Permissions;
+use jiff::{Timestamp, TimestampDisplayWithOffset, tz::Offset};
 
 use crate::{ensure_profile_data_dir, profile_paths, session};
 
@@ -165,6 +166,12 @@ pub(crate) fn open_history_for_cli() -> Result<buffr_history::History> {
     })
 }
 
+/// A time as the subcommands print it: RFC 3339 with a `+00:00` offset,
+/// where jiff's own `Display` writes `Z`.
+fn rfc3339(ts: Timestamp) -> TimestampDisplayWithOffset {
+    ts.display_with_offset(Offset::UTC)
+}
+
 /// `--list-history` / `--search-history` short-circuit.
 ///
 /// When `search` is `Some`, performs a frecency search; otherwise lists
@@ -181,7 +188,7 @@ pub(crate) fn run_query_history(search: Option<&str>, limit: usize) -> Result<()
         println!(
             "{}\t{}\t{}\t{}\t{}",
             e.id,
-            e.visit_time.to_rfc3339(),
+            rfc3339(e.visit_time),
             e.transition.as_str(),
             e.url,
             title
@@ -294,7 +301,7 @@ pub(crate) fn run_list_crashes() -> Result<()> {
         let location = c.location.as_deref().unwrap_or("-");
         println!(
             "{}\t{}\t{}\t{}",
-            c.timestamp.to_rfc3339(),
+            rfc3339(c.timestamp),
             c.buffr_version,
             location,
             c.message
@@ -337,7 +344,7 @@ pub(crate) fn print_update_status(status: &buffr_core::UpdateStatus) {
         } => {
             println!(
                 "stale\t{}\t{}\t{}\t{}",
-                last_checked.to_rfc3339(),
+                rfc3339(*last_checked),
                 latest.version,
                 latest.tag,
                 latest.url
@@ -490,4 +497,15 @@ pub(crate) fn dispatch(cli: &Cli) -> Option<Result<()>> {
         return Some(run_query_history(cli.search_history.as_deref(), limit));
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rfc3339_writes_a_numeric_utc_offset() {
+        let ts = Timestamp::from_second(1_772_600_767).unwrap();
+        assert_eq!(rfc3339(ts).to_string(), "2026-03-04T05:06:07+00:00");
+    }
 }

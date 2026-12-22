@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use buffr_store::ts_to_dt;
-use chrono::{DateTime, Utc};
+use jiff::{SignedDuration, Timestamp};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -70,7 +70,7 @@ pub struct HistoryEntry {
     pub id: i64,
     pub url: String,
     pub title: Option<String>,
-    pub visit_time: DateTime<Utc>,
+    pub visit_time: Timestamp,
     pub transition: Transition,
 }
 
@@ -149,31 +149,31 @@ pub enum HistoryError {
 pub trait Clock: Send + Sync + 'static {
     /// Current wall-clock instant in UTC. Resolution: seconds (we
     /// store unix-epoch seconds, not millis).
-    fn now(&self) -> DateTime<Utc>;
+    fn now(&self) -> Timestamp;
 }
 
-/// System clock — `chrono::Utc::now()`. Default in production.
+/// System clock — `jiff::Timestamp::now()`. Default in production.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemClock;
 
 impl Clock for SystemClock {
-    fn now(&self) -> DateTime<Utc> {
-        Utc::now()
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
     }
 }
 
 /// Manually-driven clock for tests. Construct via
 /// [`MockClock::new`], advance with [`MockClock::advance`]. Implements
-/// [`Clock`] through an internal `Arc<Mutex<DateTime<Utc>>>` so the
+/// [`Clock`] through an internal `Arc<Mutex<Timestamp>>` so the
 /// test harness can keep one handle for `advance` while a second
 /// handle (sharing the same timeline) lives inside [`History`].
 #[derive(Debug, Clone)]
 pub struct MockClock {
-    inner: Arc<Mutex<DateTime<Utc>>>,
+    inner: Arc<Mutex<Timestamp>>,
 }
 
 impl MockClock {
-    pub fn new(start: DateTime<Utc>) -> Self {
+    pub fn new(start: Timestamp) -> Self {
         Self {
             inner: Arc::new(Mutex::new(start)),
         }
@@ -181,14 +181,17 @@ impl MockClock {
 
     pub fn advance(&self, secs: i64) {
         if let Ok(mut t) = self.inner.lock() {
-            *t += chrono::Duration::seconds(secs);
+            *t += SignedDuration::from_secs(secs);
         }
     }
 }
 
 impl Clock for MockClock {
-    fn now(&self) -> DateTime<Utc> {
-        self.inner.lock().map(|t| *t).unwrap_or_else(|_| Utc::now())
+    fn now(&self) -> Timestamp {
+        self.inner
+            .lock()
+            .map(|t| *t)
+            .unwrap_or_else(|_| Timestamp::now())
     }
 }
 
@@ -249,7 +252,7 @@ impl History {
             return Ok(());
         }
 
-        let now = self.clock.now().timestamp();
+        let now = self.clock.now().as_second();
         let cutoff = now - DEDUPE_WINDOW_SECS;
         let title = title.map(str::trim).filter(|s| !s.is_empty());
 
@@ -359,7 +362,7 @@ impl History {
             .collect::<Vec<_>>()
             .join(" AND ");
         let conn = self.conn.lock().map_err(|_| HistoryError::Poisoned)?;
-        let now = self.clock.now().timestamp();
+        let now = self.clock.now().as_second();
         let recent_cutoff = now - RECENCY_WINDOW_SECS;
         let mut stmt = conn.prepare_cached(
             "SELECT id, url, title, visit_time, transition, score FROM ( \
@@ -393,15 +396,11 @@ impl History {
 
     /// Delete every visit with `from <= visit_time < to`. Returns the
     /// number of rows deleted. Used by Phase 5 "clear browsing data".
-    pub fn clear_range(
-        &self,
-        from: DateTime<Utc>,
-        to: DateTime<Utc>,
-    ) -> Result<usize, HistoryError> {
+    pub fn clear_range(&self, from: Timestamp, to: Timestamp) -> Result<usize, HistoryError> {
         let conn = self.conn.lock().map_err(|_| HistoryError::Poisoned)?;
         let n = conn.execute(
             "DELETE FROM visits WHERE visit_time >= ?1 AND visit_time < ?2",
-            params![from.timestamp(), to.timestamp()],
+            params![from.as_second(), to.as_second()],
         )?;
         Ok(n)
     }
@@ -536,7 +535,7 @@ mod tests {
     use super::*;
 
     fn fixed_clock(secs: i64) -> MockClock {
-        MockClock::new(DateTime::<Utc>::from_timestamp(secs, 0).expect("ts"))
+        MockClock::new(Timestamp::from_second(secs).expect("ts"))
     }
 
     /// The runtime default lives in `buffr-config` (the app passes
@@ -708,8 +707,8 @@ mod tests {
         let to = clock.now();
         let removed = h
             .clear_range(
-                mid + chrono::Duration::seconds(1),
-                to + chrono::Duration::seconds(1),
+                mid + SignedDuration::from_secs(1),
+                to + SignedDuration::from_secs(1),
             )
             .unwrap();
         assert_eq!(removed, 2);

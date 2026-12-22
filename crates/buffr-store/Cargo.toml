@@ -12,12 +12,12 @@ publish.workspace = true
 
 [features]
 default = []
-# `ts_to_dt` is the only chrono-flavoured helper. Off by default so
+# `ts_to_dt` is the only jiff-flavoured helper. Off by default so
 # `buffr-zoom` / `buffr-permissions` — which only want `open_tuned`,
-# `apply` and `current_unix_time` — don't pull chrono in.
-chrono = ["dep:chrono"]
+# `apply` and `current_unix_time` — don't pull jiff in.
+jiff = ["dep:jiff"]
 
 [dependencies]
 rusqlite = { workspace = true, features = ["bundled"] }
 thiserror = "2"
-chrono = { workspace = true, features = ["clock"], optional = true }
+jiff = { workspace = true, optional = true }

@@ -22,7 +22,7 @@ thiserror = "2"
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-chrono = { workspace = true, features = ["serde", "clock"] }
+jiff = { workspace = true, features = ["serde", "std"] }
 ureq = { version = "3", features = ["json"] }
 semver.workspace = true
 getrandom.workspace = true
