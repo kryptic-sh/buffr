@@ -63,6 +63,10 @@ ureq = { version = "3.5", features = ["json"] }
 serde_json = "1"
 tar = "0.4"
 bzip2 = "0.6"
+# Decodes the `.tar.xz` CEF archives in `cargo xtask fetch-cef`. Pure Rust,
+# so cross and Windows builds need no C toolchain for liblzma, and without
+# its `optimization` feature the crate is `forbid(unsafe_code)`.
+lzma-rust2 = { version = "0.27", default-features = false }
 # Integrity check for the CEF tarball in `cargo xtask fetch-cef`. The
 # Spotify CDN index publishes SHA-1 digests only, so that's what we
 # verify against.

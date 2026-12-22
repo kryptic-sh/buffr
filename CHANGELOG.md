@@ -38,7 +38,9 @@ and this project adheres to
   motions, text objects and folds; hjkl's changelog lists them) to edit mode.
 - Updated the embedded Chromium from CEF 152 to CEF 156: the `cef` crate moves
   to 156.6.0, and `cargo xtask fetch-cef` vendors the matching libcef 156
-  runtime.
+  runtime. Recent 156 builds ship as `.tar.xz` rather than `.tar.bz2`, so
+  `fetch-cef` now unpacks both, picking the decoder from the archive's file name
+  and refusing any other suffix before it downloads.
 
 ### Fixed
 

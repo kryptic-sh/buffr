@@ -37,7 +37,7 @@
 use std::{
     env,
     fs::{self, File},
-    io::{Read, Write},
+    io::{BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Command, ExitCode},
 };
@@ -319,6 +319,9 @@ fn fetch_cef(args: Vec<String>) -> Result<()> {
     // `../../.cargo/config.toml` would otherwise write outside
     // `vendor/cef/<platform>/`.
     let archive_name = validate_archive_name(&file.name)?;
+    // Pick the decoder before the download, so an archive format we
+    // cannot unpack fails without fetching hundreds of MiB first.
+    let compression = ArchiveCompression::from_name(archive_name)?;
 
     let archive_url = format!("{DEFAULT_CDN}/{archive_name}");
     let archive_path = vendor_dir.join(archive_name);
@@ -334,7 +337,7 @@ fn fetch_cef(args: Vec<String>) -> Result<()> {
         archive_name,
         vendor_dir.display()
     );
-    extract_tar_bz2(&archive_path, &vendor_dir)
+    extract_archive(&archive_path, compression, &vendor_dir)
         .with_context(|| format!("extracting {archive_name}"))?;
 
     flatten_top_level(&vendor_dir)
@@ -420,11 +423,23 @@ fn workspace_root() -> Result<PathBuf> {
 const MAX_CEF_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024; // 1 GiB
 
 /// Cap on the total uncompressed size of an extracted CEF tree. The real
-/// trees are ~1.7 GB per platform; the bzip2 stream was previously
+/// trees are ~1.7 GB per platform; the decompressed stream was previously
 /// unbounded, so a decompression bomb could exhaust the dev box's disk.
 /// Stays below the 8 GiB−1 ceiling of the tar octal size field so the
 /// guard can actually fire on a hostile header.
 const MAX_CEF_EXTRACTED_BYTES: u64 = 6 * 1024 * 1024 * 1024; // 6 GiB
+
+/// The LZMA2 dictionary of xz's preset 9, the largest a standard preset
+/// writes, in KiB.
+const XZ_PRESET_9_DICT_KIB: u32 = 64 * 1024;
+
+/// Cap, in KiB, on the memory the xz decoder may set aside for one block:
+/// its LZMA2 dictionary plus a small fixed overhead. A few times the
+/// preset-9 dictionary admits any archive `xz` itself produces, CEF's
+/// included, while a hostile block header asking for a multi-GiB
+/// dictionary is refused before it is allocated. bzip2 needs no such cap,
+/// because its format bounds the decoder's memory.
+const XZ_DECODER_MEM_LIMIT_KIB: u32 = 4 * XZ_PRESET_9_DICT_KIB;
 
 fn download(url: &str, dest: &Path) -> Result<()> {
     eprintln!("xtask: downloading {url}");
@@ -580,10 +595,51 @@ fn tar_path_is_safe(path: &Path) -> bool {
     })
 }
 
-fn extract_tar_bz2(archive: &Path, dest: &Path) -> Result<()> {
+/// How a CEF minimal archive is compressed. Spotify's CDN moved from
+/// `.tar.bz2` to `.tar.xz`; the index file name says which one we got.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ArchiveCompression {
+    Bzip2,
+    Xz,
+}
+
+impl ArchiveCompression {
+    /// Read the compression from the archive's file name suffix. The name
+    /// comes from the network, so anything but the two formats we can
+    /// decode is refused rather than guessed at.
+    fn from_name(name: &str) -> Result<Self> {
+        if name.ends_with(".tar.bz2") {
+            Ok(Self::Bzip2)
+        } else if name.ends_with(".tar.xz") {
+            Ok(Self::Xz)
+        } else {
+            bail!("CEF archive `{name}` is neither `.tar.bz2` nor `.tar.xz`; refusing to unpack it")
+        }
+    }
+}
+
+fn extract_archive(archive: &Path, compression: ArchiveCompression, dest: &Path) -> Result<()> {
     let file = File::open(archive)?;
-    let bz2 = bzip2::read::BzDecoder::new(file);
-    let mut tar = tar::Archive::new(bz2);
+    match compression {
+        ArchiveCompression::Bzip2 => extract_tar(bzip2::read::BzDecoder::new(file), archive, dest),
+        // `XzReader` reads its block and chunk headers a few bytes at a
+        // time, so it gets a buffer; `BzDecoder` brings its own. `true`
+        // accepts concatenated xz streams, as `xz -d` does.
+        ArchiveCompression::Xz => extract_tar(
+            lzma_rust2::XzReader::new_mem_limit(
+                BufReader::new(file),
+                true,
+                XZ_DECODER_MEM_LIMIT_KIB,
+            ),
+            archive,
+            dest,
+        ),
+    }
+}
+
+/// Unpack the decompressed tar stream `reader` of `archive` into `dest`.
+fn extract_tar(reader: impl Read, archive: &Path, dest: &Path) -> Result<()> {
+    let mut tar = tar::Archive::new(reader);
     // Total uncompressed bytes across all entries. A hostile archive can
     // claim an enormous size in an entry header; bail before writing
     // anything so a decompression bomb can't fill the disk (audit §12-12).
@@ -2434,18 +2490,197 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
-    /// Spotify ships minimal builds at
-    /// `<cdn>/cef_binary_<version>_<platform>_minimal.tar.bz2`. The full
-    /// filename is normally read out of `index.json`; we expose the
-    /// generator separately so unit tests can lock the URL pattern down
-    /// without hitting the network.
-    fn cef_minimal_url(cdn: &str, platform: &str, cef_version: &str) -> String {
-        format!("{cdn}/cef_binary_{cef_version}_{platform}_minimal.tar.bz2")
+    const COMPRESSIONS: [ArchiveCompression; 2] =
+        [ArchiveCompression::Bzip2, ArchiveCompression::Xz];
+
+    /// `data` compressed the way `compression` names. xz uses CRC64, the
+    /// check Spotify's builds carry: the 156.0.35 linux64 minimal
+    /// archive's stream flags read `00 04` (CRC64), fetched with a range
+    /// request on 2026-12-22.
+    fn compressed(compression: ArchiveCompression, data: &[u8]) -> Vec<u8> {
+        match compression {
+            ArchiveCompression::Bzip2 => {
+                let mut enc =
+                    bzip2::write::BzEncoder::new(Vec::new(), bzip2::Compression::default());
+                enc.write_all(data).unwrap();
+                enc.finish().unwrap()
+            }
+            ArchiveCompression::Xz => xz_compressed(data, lzma_rust2::CheckType::Crc64),
+        }
+    }
+
+    fn xz_compressed(data: &[u8], check: lzma_rust2::CheckType) -> Vec<u8> {
+        let mut options = lzma_rust2::XzOptions::with_preset(1);
+        options.set_check_sum_type(check);
+        let mut enc = lzma_rust2::XzWriter::new(Vec::new(), options).unwrap();
+        enc.write_all(data).unwrap();
+        enc.finish().unwrap()
+    }
+
+    fn archive_file_name(compression: ArchiveCompression) -> &'static str {
+        match compression {
+            ArchiveCompression::Bzip2 => "cef.tar.bz2",
+            ArchiveCompression::Xz => "cef.tar.xz",
+        }
+    }
+
+    /// A one-file tar holding `contents` at `cef_binary_test/Release/libcef.so`.
+    fn one_file_tar(contents: &[u8]) -> Vec<u8> {
+        let mut header = tar::Header::new_gnu();
+        header.set_entry_type(tar::EntryType::Regular);
+        header.set_mode(0o644);
+        header.set_size(contents.len() as u64);
+        let mut builder = tar::Builder::new(Vec::new());
+        builder
+            .append_data(&mut header, "cef_binary_test/Release/libcef.so", contents)
+            .unwrap();
+        builder.into_inner().unwrap()
+    }
+
+    #[test]
+    fn archive_compression_follows_the_file_suffix() {
+        assert_eq!(
+            ArchiveCompression::from_name(
+                "cef_binary_156.0.35+gee5e2fa+chromium-156.0.8078.149_linux64_minimal.tar.xz"
+            )
+            .unwrap(),
+            ArchiveCompression::Xz
+        );
+        assert_eq!(
+            ArchiveCompression::from_name(
+                "cef_binary_147.0.10+gabcdef0+chromium-147.0.0.0_linux64_minimal.tar.bz2"
+            )
+            .unwrap(),
+            ArchiveCompression::Bzip2
+        );
+    }
+
+    #[test]
+    fn archive_compression_refuses_unknown_suffixes() {
+        for bad in [
+            "cef_minimal.tar.gz",
+            "cef_minimal.zip",
+            "cef_minimal.tar",
+            "cef_minimal.txz",
+            "cef_minimal.tar.xz.sig",
+            "cef_minimal.tar.bz2.sha1",
+            "cef_minimal.TAR.XZ",
+        ] {
+            let err = ArchiveCompression::from_name(bad).unwrap_err();
+            assert!(
+                err.to_string().contains("neither"),
+                "expected `{bad}` to be refused, got: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn extract_unpacks_both_formats() {
+        let contents = b"not really libcef";
+        for compression in COMPRESSIONS {
+            let tmp = tempdir();
+            let archive_path = tmp.path().join(archive_file_name(compression));
+            fs::write(
+                &archive_path,
+                compressed(compression, &one_file_tar(contents)),
+            )
+            .unwrap();
+            let dest = tmp.path().join("out");
+            extract_archive(&archive_path, compression, &dest)
+                .unwrap_or_else(|e| panic!("{compression:?} archive must extract: {e:#}"));
+            assert_eq!(
+                fs::read(dest.join("cef_binary_test/Release/libcef.so")).unwrap(),
+                contents,
+                "{compression:?} archive extracted the wrong bytes"
+            );
+        }
+    }
+
+    #[test]
+    fn extract_reads_every_xz_check_type() {
+        let contents = b"not really libcef";
+        for check in [
+            lzma_rust2::CheckType::None,
+            lzma_rust2::CheckType::Crc32,
+            lzma_rust2::CheckType::Crc64,
+            lzma_rust2::CheckType::Sha256,
+        ] {
+            let tmp = tempdir();
+            let archive_path = tmp.path().join("cef.tar.xz");
+            fs::write(&archive_path, xz_compressed(&one_file_tar(contents), check)).unwrap();
+            let dest = tmp.path().join("out");
+            extract_archive(&archive_path, ArchiveCompression::Xz, &dest)
+                .unwrap_or_else(|e| panic!("xz with {check:?} must extract: {e:#}"));
+            assert_eq!(
+                fs::read(dest.join("cef_binary_test/Release/libcef.so")).unwrap(),
+                contents,
+                "xz with {check:?} extracted the wrong bytes"
+            );
+        }
+    }
+
+    #[test]
+    fn xz_memory_cap_admits_a_preset_9_dictionary() {
+        let preset_9 = lzma_rust2::lzma2_get_memory_usage(XZ_PRESET_9_DICT_KIB * 1024);
+        assert!(
+            preset_9 <= XZ_DECODER_MEM_LIMIT_KIB,
+            "a preset-9 block needs {preset_9} KiB, over the {XZ_DECODER_MEM_LIMIT_KIB} KiB cap"
+        );
+    }
+
+    #[test]
+    fn extract_refuses_an_xz_block_needing_more_than_the_memory_cap() {
+        let mut xz = xz_compressed(
+            &one_file_tar(b"not really libcef"),
+            lzma_rust2::CheckType::Crc64,
+        );
+        // Offsets follow the xz format as lzma-rust2's `BlockHeader::parse`
+        // (`src/xz.rs`) reads it. The stream header (6-byte magic, 2 flag
+        // bytes, CRC32) is followed by the first block header.
+        const BLOCK_HEADER: usize = 12;
+        // The block header's first byte encodes its length as
+        // `(byte + 1) * 4`, the trailing little-endian CRC32 included.
+        let header_len = (usize::from(xz[BLOCK_HEADER]) + 1) * 4;
+        let crc_at = BLOCK_HEADER + header_len - 4;
+        // Next come the block flags (0x00: one filter, no size fields), the
+        // LZMA2 filter ID (0x21), its properties size (1) and then its one
+        // property byte, the dictionary size. Confirm that layout before
+        // patching it.
+        assert_eq!(
+            xz[BLOCK_HEADER + 1..BLOCK_HEADER + 4],
+            [0x00, 0x21, 0x01],
+            "unexpected xz block header layout"
+        );
+        // Property 40 is the largest LZMA2 dictionary, 4 GiB - 1 byte.
+        xz[BLOCK_HEADER + 4] = 40;
+        // The CRC32 covers the header from its size byte to the CRC.
+        let crc = crc32fast::hash(&xz[BLOCK_HEADER..crc_at]);
+        xz[crc_at..crc_at + 4].copy_from_slice(&crc.to_le_bytes());
+
+        let tmp = tempdir();
+        let archive_path = tmp.path().join("cef.tar.xz");
+        fs::write(&archive_path, &xz).unwrap();
+        let err = extract_archive(
+            &archive_path,
+            ArchiveCompression::Xz,
+            &tmp.path().join("out"),
+        )
+        .unwrap_err();
+        // lzma-rust2 reports the cap as `io::ErrorKind::OutOfMemory`; a
+        // decoder built without the cap would unpack the archive instead.
+        let kind = err
+            .chain()
+            .find_map(|e| e.downcast_ref::<std::io::Error>())
+            .map(std::io::Error::kind);
+        assert_eq!(
+            kind,
+            Some(std::io::ErrorKind::OutOfMemory),
+            "expected the xz memory-limit error, got: {err:#}"
+        );
     }
 
     #[test]
     fn extract_rejects_oversized_archive() {
-        use std::io::Write as _;
         // A hostile tar header claiming 7 GiB of content (no actual data).
         // Extraction must bail on the header before writing anything.
         let mut header = [0u8; 512];
@@ -2459,58 +2694,22 @@ mod tests {
         header[148..156].fill(b' ');
         let sum: u32 = header.iter().map(|&b| b as u32).sum();
         header[148..154].copy_from_slice(format!("{sum:06o}").as_bytes());
-        let mut compressed = Vec::new();
-        {
-            let mut enc =
-                bzip2::write::BzEncoder::new(&mut compressed, bzip2::Compression::default());
-            enc.write_all(&header).unwrap();
-            enc.finish().unwrap();
+        for compression in COMPRESSIONS {
+            let tmp = tempdir();
+            let archive_path = tmp.path().join(archive_file_name(compression));
+            fs::write(&archive_path, compressed(compression, &header)).unwrap();
+            let dest = tmp.path().join("out");
+            let err = extract_archive(&archive_path, compression, &dest).unwrap_err();
+            assert!(
+                err.to_string().contains("cap"),
+                "expected a size-cap error for {compression:?}, got: {err}"
+            );
+            assert!(
+                !dest.exists(),
+                "{compression:?} bomb wrote to {}",
+                dest.display()
+            );
         }
-        let dir =
-            std::env::temp_dir().join(format!("xtask-extract-bomb-test-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let archive_path = dir.join("bomb.tar.bz2");
-        fs::write(&archive_path, &compressed).unwrap();
-        let dest = dir.join("out");
-        let err = extract_tar_bz2(&archive_path, &dest).unwrap_err();
-        let _ = fs::remove_dir_all(&dir);
-        assert!(
-            err.to_string().contains("cap"),
-            "expected a size-cap error, got: {err}"
-        );
-    }
-
-    #[test]
-    fn cef_minimal_url_macosarm64() {
-        let url = cef_minimal_url(
-            DEFAULT_CDN,
-            "macosarm64",
-            "147.0.10+gabcdef0+chromium-147.0.0.0",
-        );
-        assert_eq!(
-            url,
-            "https://cef-builds.spotifycdn.com/\
-             cef_binary_147.0.10+gabcdef0+chromium-147.0.0.0_macosarm64_minimal.tar.bz2"
-        );
-    }
-
-    #[test]
-    fn cef_minimal_url_macosx64() {
-        let url = cef_minimal_url(DEFAULT_CDN, "macosx64", "147.0.10");
-        assert_eq!(
-            url,
-            "https://cef-builds.spotifycdn.com/cef_binary_147.0.10_macosx64_minimal.tar.bz2"
-        );
-    }
-
-    #[test]
-    fn cef_minimal_url_linux64() {
-        let url = cef_minimal_url(DEFAULT_CDN, "linux64", "147.0.10");
-        assert_eq!(
-            url,
-            "https://cef-builds.spotifycdn.com/cef_binary_147.0.10_linux64_minimal.tar.bz2"
-        );
     }
 
     #[test]

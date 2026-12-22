@@ -26,8 +26,13 @@ serde.workspace = true
 serde_json.workspace = true
 tar.workspace = true
 bzip2.workspace = true
+lzma-rust2 = { workspace = true, features = ["std", "xz"] }
 # SHA-1 is the only digest the Spotify CEF `index.json` publishes, so the
 # integrity check on the ~200 MB tarball has to match it. Not used for
 # anything security-critical beyond "did the CDN hand us the bytes the
 # index says it would".
 sha1.workspace = true
+
+[dev-dependencies]
+crc32fast = "1.5"
+lzma-rust2 = { workspace = true, features = ["encoder"] }
