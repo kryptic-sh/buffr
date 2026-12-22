@@ -38,41 +38,33 @@ concurrency:
     github.ref_type == 'branch') }}
 
 jobs:
-  lint:
-    # fmt + clippy split out of the `linux` job so they run in parallel
-    # with build+test+smoke. Workspace clippy is the slow half of the
-    # original combined job (~60-90s); pulling it onto its own runner
-    # cuts the critical path even though it costs a duplicated CEF +
-    # rust toolchain setup. Uses a separate Swatinem shared-key so the
-    # parallel job doesn't fight `linux-build` for the same cache.
-    #
-    # Matrix across 3 OSes so clippy catches lints inside
-    # `#[cfg(target_os = "windows")]` / `#[cfg(target_os = "macos")]`
-    # blocks (idle-inhibit backends in buffr-core, Windows job-object
-    # plumbing in apps/buffr) that an ubuntu-only run silently skips.
-    # See issue #156.
-    name: lint (fmt + clippy) ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            cef_platform: linux64
-          - os: macos-latest
-            cef_platform: macosarm64
-          - os: windows-latest
-            cef_platform: windows64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+  # The checks are one job per OS, because macOS runners are scarce and a job
+  # per check queues for one each time; the edit-mode e2e suite and the
+  # packaging jobs are apart. In `linux`, `rust-checks` runs rustfmt,
+  # cargo-audit, cargo-deny, cargo-machete, clippy (with and without the `osr`
+  # feature), the build, the tests and the doc tests. The steps after it run
+  # even when one of those failed: the event-loop smoke test and the `osr`
+  # build. Of the three OS jobs, only this one runs the tests.
+  #
+  # The smoke test launches `buffr-app --smoke-test`: the binary creates its
+  # winit window, paints once and exits 0 on the first `RedrawRequested`. A
+  # watchdog thread forces exit 3 if no redraw arrives within
+  # `--smoke-test-timeout-ms`, so it catches hangs in the windowing layer that
+  # clippy can't. Here it runs under headless sway. The runner has no GPU, so
+  # without the software Vulkan ICD from mesa-vulkan-drivers wgpu init fails and
+  # buffr-app exits 4 without painting.
+  linux:
+    name: Linux (fmt, clippy, tests, osr, smoke, machete, deny, audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
-      CEF_PATH: ${{ github.workspace }}/vendor/cef/${{ matrix.cef_platform }}
+      CEF_PATH: ${{ github.workspace }}/vendor/cef/linux64
     steps:
       - uses: actions/checkout@v6
         with:
           submodules: recursive
 
-      - name: install CEF runtime deps (Linux only)
-        if: matrix.os == 'ubuntu-latest'
+      - name: install CEF runtime deps + sway
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -82,40 +74,258 @@ jobs:
             libdrm2 libgbm1 libpango-1.0-0 libasound2-dev \
             libx11-xcb1 libxcb-dri3-0 libcups2 libxss1 libxtst6 \
             libgl1 libegl1 libgles2 \
-            libglib2.0-dev
-
-      - name: install rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
-          cache: false
-      - run: rustup update --no-self-update stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: lint-${{ matrix.os }}
+            libglib2.0-dev \
+            sway xwayland \
+            mesa-vulkan-drivers vulkan-tools
+          vulkaninfo --summary || true
 
       - name: cache CEF binary distribution
         uses: actions/cache@v5
         with:
           path: vendor/cef
-          key:
-            cef-${{ matrix.cef_platform }}-${{ hashFiles('xtask/src/main.rs')
-            }}
+          key: cef-linux64-${{ hashFiles('xtask/src/main.rs') }}
 
+      # CEF has to be there before `rust-checks` builds anything, so this runs
+      # on the runner's own stable cargo; naming it keeps rustup from installing
+      # the rust-toolchain.toml pin, which no check here uses.
       - name: fetch CEF
         run: cargo xtask fetch-cef
+        env:
+          RUSTUP_TOOLCHAIN: stable
 
-      - name: cargo fmt
-        run: cargo fmt --all -- --check
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        with:
+          toolchain: stable
+          fmt: 'true'
+          audit: 'true'
+          deny: 'true'
+          machete: 'true'
+          clippy-feature-sets: --features osr
+          nextest-args: --no-fail-fast
+          cache-on-failure: 'false'
 
-      # buffr-app now selects its windowing toolkit per target — wayr
-      # on Linux, winit on macOS / Windows — via the `windowing/`
-      # abstraction. Both targets build the full workspace; the lint
-      # matrix covers all three OSes uniformly.
+      - name: build buffr-app for the smoke test
+        id: smoke-build
+        if: ${{ !cancelled() && steps.checks.outputs.setup-ok == 'true' }}
+        run: cargo build --locked -p buffr-app
+
+      - name: set chrome-sandbox suid bit
+        if: ${{ !cancelled() && steps.smoke-build.outcome == 'success' }}
+        run: |
+          # As in `edit-mode-e2e`: Chromium's SUID sandbox helper must be
+          # root-owned with mode 4755 or buffr-app aborts at startup.
+          sudo chown root:root target/debug/chrome-sandbox
+          sudo chmod 4755 target/debug/chrome-sandbox
+
+      - name: run smoke under headless sway
+        if: ${{ !cancelled() && steps.smoke-build.outcome == 'success' }}
+        run: |
+          # Launch sway with a smoke-runner that invokes buffr-app and
+          # writes the exit code to a file the outer shell reads after
+          # sway exits. Mirrors the e2e suite's pattern.
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export WLR_BACKENDS=headless
+          export WLR_LIBINPUT_NO_DEVICES=1
+          export WLR_RENDERER=pixman
+          mkdir -p "$XDG_RUNTIME_DIR"
+
+          # Deliberately NO LD_LIBRARY_PATH and no resource staging.
+          #
+          # `buffr-cef`'s build script already copies libcef.so, the
+          # sibling runtime .so files, icudtl.dat, the .pak files, the
+          # locales/ tree and v8_context_snapshot.bin into the cargo
+          # target dir, and links the binary with `-rpath,$ORIGIN`. So
+          # target/debug is a complete, self-consistent CEF layout.
+          #
+          # Pointing LD_LIBRARY_PATH at vendor/cef/linux64/Release used
+          # to override that rpath, so the process loaded *that*
+          # libcef.so — and CEF resolves icudtl.dat and the .pak files
+          # relative to the directory holding libcef.so, not the exe.
+          # vendor/.../Release has no icudtl.dat (it lives in
+          # ../Resources), so ICU init failed and Chromium CHECK-crashed
+          # with SIGTRAP. The "Invalid file descriptor to ICU data
+          # received" message is Chromium's wording for that mmap
+          # failing; it has nothing to do with fd passing, the zygote,
+          # or headless sway — it reproduces with no compositor at all.
+          echo "--- target/debug CEF layout ---"
+          ls target/debug/libcef.so target/debug/icudtl.dat \
+             target/debug/resources.pak target/debug/v8_context_snapshot.bin
+          ls -d target/debug/locales
+
+          cat > /tmp/sway-cmd.sh <<EOF
+          #!/usr/bin/env bash
+          # Intentionally no \`set -e\`: a SIGTRAP / panic from buffr-app
+          # must still flow through to /tmp/buffr-smoke-exit + swaymsg
+          # exit so the outer wait loop doesn't hit 150s every crash.
+          #
+          # sway sets WAYLAND_DISPLAY for its children but not
+          # XDG_SESSION_TYPE; buffr-app refuses non-Wayland sessions.
+          export XDG_SESSION_TYPE=wayland
+          # No BUFFR_DISABLE_ZYGOTE here: the renderer sandbox is now
+          # enabled (L40), and Chromium refuses --no-zygote together
+          # with the sandbox ("Zygote cannot be disabled if sandbox is
+          # enabled"). The flag was only ever a precaution for an ICU
+          # crash since traced to LD_LIBRARY_PATH (see above), not the
+          # zygote.
+          ./target/debug/buffr-app --smoke-test --smoke-test-timeout-ms 120000
+          code=\$?
+          echo \$code > /tmp/buffr-smoke-exit
+          swaymsg exit
+          EOF
+          chmod +x /tmp/sway-cmd.sh
+
+          # Real config file — sway rejects `<()` process substitution.
+          echo "exec /tmp/sway-cmd.sh" > /tmp/sway-config
+
+          sway --unsupported-gpu -c /tmp/sway-config &
+          SWAY_PID=$!
+          # Give sway up to 150s to finish (smoke timeout is 120s + buffer
+          # for CEF init + window mapping on cold runners).
+          for i in {1..150}; do
+            if [ -f /tmp/buffr-smoke-exit ]; then
+              break
+            fi
+            sleep 1
+          done
+          wait $SWAY_PID 2>/dev/null || true
+          if [ ! -f /tmp/buffr-smoke-exit ]; then
+            echo "smoke: buffr-app never exited under sway"
+            exit 1
+          fi
+          exit_code=$(cat /tmp/buffr-smoke-exit)
+          if [ "$exit_code" != "0" ]; then
+            echo "smoke: buffr-app exited $exit_code"
+            exit "$exit_code"
+          fi
+
+      # `osr` is a feature of buffr-cef and buffr-core that gates no code
+      # (off-screen rendering is always compiled in). Its build stays after the
+      # smoke test, which runs the default-feature binary.
+      - name: cargo build (osr)
+        if: ${{ !cancelled() && steps.checks.outputs.setup-ok == 'true' }}
+        run: cargo build --workspace --locked --features osr
+
+  # `windows` and `macos` run clippy, which reaches the `#[cfg(windows)]` and
+  # `#[cfg(target_os = "macos")]` code an Ubuntu run skips (issue #156), and the
+  # smoke test on the runner's native GUI. They use `rust-setup`, not
+  # `rust-checks`, which always runs the tests: those run only on Linux. The
+  # cache is a step of its own so a failed job does not save it.
+  windows:
+    name: Windows (clippy, smoke)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CEF_PATH: ${{ github.workspace }}/vendor/cef/windows64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        with:
+          toolchain: stable
+          components: clippy
+          cache: 'false'
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-check
+
+      - name: cache CEF binary distribution
+        uses: actions/cache@v5
+        with:
+          path: vendor/cef
+          key: cef-windows64-${{ hashFiles('xtask/src/main.rs') }}
+
+      - name: fetch CEF
+        id: cef
+        run: cargo xtask fetch-cef
+
       - name: cargo clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: build buffr-app for the smoke test
+        id: smoke-build
+        if: ${{ !cancelled() && steps.cef.outcome == 'success' }}
+        run: cargo build --locked -p buffr-app
+
+      - name: run smoke
+        if: ${{ !cancelled() && steps.smoke-build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          # Windows resolves libcef.dll relative to the executable
+          # directory. Copy the CEF Release contents next to
+          # buffr-app.exe so the loader finds it without modifying PATH
+          # (PATH modifications inside pwsh don't reliably propagate to
+          # CreateProcess on Server runners).
+          $cef = "$pwd\vendor\cef\windows64\Release"
+          $dst = "$pwd\target\debug"
+          if (Test-Path $cef) {
+            Copy-Item -Path "$cef\*" -Destination $dst -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          & .\target\debug\buffr-app.exe --smoke-test --smoke-test-timeout-ms 120000
+          $code = $LASTEXITCODE
+          Write-Host "smoke exit code: $code"
+          if ($code -ne 0) { exit $code }
+
+  macos:
+    name: macOS (clippy, smoke)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      CEF_PATH: ${{ github.workspace }}/vendor/cef/macosarm64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        with:
+          toolchain: stable
+          components: clippy
+          cache: 'false'
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos-check
+
+      - name: cache CEF binary distribution
+        uses: actions/cache@v5
+        with:
+          path: vendor/cef
+          key: cef-macosarm64-${{ hashFiles('xtask/src/main.rs') }}
+
+      - name: fetch CEF
+        id: cef
+        run: cargo xtask fetch-cef
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: build buffr-app for the smoke test
+        id: smoke-build
+        if: ${{ !cancelled() && steps.cef.outcome == 'success' }}
+        run: cargo build --locked -p buffr-app
+
+      - name: run smoke
+        if: ${{ !cancelled() && steps.smoke-build.outcome == 'success' }}
+        shell: bash
+        run: |
+          # macOS loads the CEF framework via cef::LibraryLoader
+          # explicitly inside buffr-app's main; vendor/cef/macosarm64
+          # contents are picked up via `cef_backend.load_library`
+          # against current_exe's neighbouring `Frameworks/`. The
+          # cargo-build target/debug layout doesn't have a Frameworks
+          # sibling, so symlink it before launching.
+          if [ ! -e target/debug/Frameworks ]; then
+            mkdir -p target/debug
+            ln -sf "$PWD/vendor/cef/macosarm64/Release" target/debug/Frameworks 2>/dev/null || \
+              cp -a "$PWD/vendor/cef/macosarm64/Release" target/debug/Frameworks
+          fi
+          ./target/debug/buffr-app --smoke-test --smoke-test-timeout-ms 120000
+          echo "smoke exit code: $?"
 
   edit-mode-e2e:
     # End-to-end coverage for "focus an input -> Insert mode".
@@ -204,382 +414,6 @@ jobs:
         # BUFFR_E2E_KEYS hook posts synthetic keys through the real key
         # dispatch path, and the verdict comes from grim captures.
         run: ./tests/e2e/omnibar.sh
-
-  smoke:
-    # Cross-platform event-loop smoke. Builds buffr-app + supervisor
-    # for the target OS, then launches `buffr-app --smoke-test`. The
-    # binary fires its windowing backend (wayr on Linux, winit on
-    # macOS / Windows), creates the toplevel surface, paints once,
-    # and exits 0 on the first `RedrawRequested`. A watchdog thread
-    # forces exit 3 if no redraw arrives within
-    # `--smoke-test-timeout-ms`. Catches hangs / regressions in the
-    # windowing layer that compile-time clippy can't.
-    #
-    # Linux runs under headless sway so the wayr Wayland client has a
-    # compositor to talk to. macOS and Windows runners have native GUI
-    # subsystems available, no virtual display setup needed.
-    name: smoke (event loop) ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Linux is blocking, like macOS and Windows. It was
-          # informational-only for a long time because of a CEF ICU
-          # crash blamed on headless sway; the real cause was this
-          # job's own LD_LIBRARY_PATH shadowing the staged libcef.so
-          # (see the smoke step below). Fixing that exposed a second
-          # problem: the runner has no Vulkan ICD, so wgpu init failed
-          # and buffr-app exited 0 without painting — a green but
-          # entirely vacuous pass. That now exits 4, and
-          # mesa-vulkan-drivers supplies a software ICD, so the job
-          # runs the real path: CEF init → browser → llvmpipe →
-          # first paint → exit 0.
-          - os: ubuntu-latest
-            cef_platform: linux64
-            bin_suffix: ""
-            allow_failure: false
-          - os: macos-latest
-            cef_platform: macosarm64
-            bin_suffix: ""
-            allow_failure: false
-          - os: windows-latest
-            cef_platform: windows64
-            bin_suffix: ".exe"
-            allow_failure: false
-    runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.allow_failure }}
-    timeout-minutes: 30
-    env:
-      CEF_PATH: ${{ github.workspace }}/vendor/cef/${{ matrix.cef_platform }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-
-      - name: install CEF runtime deps + sway (Linux only)
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config \
-            libgtk-3-dev libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 \
-            libxcomposite1 libxdamage1 libxrandr2 libxkbcommon0 libxshmfence1 \
-            libdrm2 libgbm1 libpango-1.0-0 libasound2-dev \
-            libx11-xcb1 libxcb-dri3-0 libcups2 libxss1 libxtst6 \
-            libgl1 libegl1 libgles2 \
-            libglib2.0-dev \
-            sway xwayland \
-            mesa-vulkan-drivers vulkan-tools
-          # The runner has no GPU, so wgpu needs a software Vulkan ICD
-          # (lavapipe / llvmpipe) or renderer init fails and the smoke
-          # test can never reach a first paint.
-          vulkaninfo --summary || true
-
-      - name: install rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-          cache: false
-      - run: rustup update --no-self-update stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: smoke-${{ matrix.os }}
-
-      - name: cache CEF binary distribution
-        uses: actions/cache@v5
-        with:
-          path: vendor/cef
-          key:
-            cef-${{ matrix.cef_platform }}-${{ hashFiles('xtask/src/main.rs')
-            }}
-
-      - name: fetch CEF
-        run: cargo xtask fetch-cef
-
-      - name: build buffr-app (debug)
-        run: cargo build -p buffr-app
-
-      - name: set chrome-sandbox suid bit (Linux)
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          # Same as the e2e job: Chromium's SUID sandbox helper must be
-          # root-owned with mode 4755 or buffr-app aborts at startup.
-          sudo chown root:root target/debug/chrome-sandbox
-          sudo chmod 4755 target/debug/chrome-sandbox
-
-      - name: run smoke under headless sway (Linux)
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          # Launch sway with a smoke-runner that invokes buffr-app and
-          # writes the exit code to a file the outer shell reads after
-          # sway exits. Mirrors the e2e suite's pattern.
-          export XDG_RUNTIME_DIR=$(mktemp -d)
-          chmod 700 "$XDG_RUNTIME_DIR"
-          export WLR_BACKENDS=headless
-          export WLR_LIBINPUT_NO_DEVICES=1
-          export WLR_RENDERER=pixman
-          mkdir -p "$XDG_RUNTIME_DIR"
-
-          # Deliberately NO LD_LIBRARY_PATH and no resource staging.
-          #
-          # `buffr-cef`'s build script already copies libcef.so, the
-          # sibling runtime .so files, icudtl.dat, the .pak files, the
-          # locales/ tree and v8_context_snapshot.bin into the cargo
-          # target dir, and links the binary with `-rpath,$ORIGIN`. So
-          # target/debug is a complete, self-consistent CEF layout.
-          #
-          # Pointing LD_LIBRARY_PATH at vendor/cef/linux64/Release used
-          # to override that rpath, so the process loaded *that*
-          # libcef.so — and CEF resolves icudtl.dat and the .pak files
-          # relative to the directory holding libcef.so, not the exe.
-          # vendor/.../Release has no icudtl.dat (it lives in
-          # ../Resources), so ICU init failed and Chromium CHECK-crashed
-          # with SIGTRAP. The "Invalid file descriptor to ICU data
-          # received" message is Chromium's wording for that mmap
-          # failing; it has nothing to do with fd passing, the zygote,
-          # or headless sway — it reproduces with no compositor at all.
-          echo "--- target/debug CEF layout ---"
-          ls target/debug/libcef.so target/debug/icudtl.dat \
-             target/debug/resources.pak target/debug/v8_context_snapshot.bin
-          ls -d target/debug/locales
-
-          cat > /tmp/sway-cmd.sh <<EOF
-          #!/usr/bin/env bash
-          # Intentionally no \`set -e\`: a SIGTRAP / panic from buffr-app
-          # must still flow through to /tmp/buffr-smoke-exit + swaymsg
-          # exit so the outer wait loop doesn't hit 150s every crash.
-          #
-          # sway sets WAYLAND_DISPLAY for its children but not
-          # XDG_SESSION_TYPE; buffr-app refuses non-Wayland sessions.
-          export XDG_SESSION_TYPE=wayland
-          # No BUFFR_DISABLE_ZYGOTE here: the renderer sandbox is now
-          # enabled (L40), and Chromium refuses --no-zygote together
-          # with the sandbox ("Zygote cannot be disabled if sandbox is
-          # enabled"). The flag was only ever a precaution for an ICU
-          # crash since traced to LD_LIBRARY_PATH (see above), not the
-          # zygote.
-          ./target/debug/buffr-app --smoke-test --smoke-test-timeout-ms 120000
-          code=\$?
-          echo \$code > /tmp/buffr-smoke-exit
-          swaymsg exit
-          EOF
-          chmod +x /tmp/sway-cmd.sh
-
-          # Real config file — sway rejects `<()` process substitution.
-          echo "exec /tmp/sway-cmd.sh" > /tmp/sway-config
-
-          sway --unsupported-gpu -c /tmp/sway-config &
-          SWAY_PID=$!
-          # Give sway up to 150s to finish (smoke timeout is 120s + buffer
-          # for CEF init + window mapping on cold runners).
-          for i in {1..150}; do
-            if [ -f /tmp/buffr-smoke-exit ]; then
-              break
-            fi
-            sleep 1
-          done
-          wait $SWAY_PID 2>/dev/null || true
-          if [ ! -f /tmp/buffr-smoke-exit ]; then
-            echo "smoke: buffr-app never exited under sway"
-            exit 1
-          fi
-          exit_code=$(cat /tmp/buffr-smoke-exit)
-          if [ "$exit_code" != "0" ]; then
-            echo "smoke: buffr-app exited $exit_code"
-            exit "$exit_code"
-          fi
-
-      - name: run smoke (macOS)
-        if: matrix.os == 'macos-latest'
-        shell: bash
-        run: |
-          # macOS loads the CEF framework via cef::LibraryLoader
-          # explicitly inside buffr-app's main; vendor/cef/macosarm64
-          # contents are picked up via `cef_backend.load_library`
-          # against current_exe's neighbouring `Frameworks/`. The
-          # cargo-build target/debug layout doesn't have a Frameworks
-          # sibling, so symlink it before launching.
-          if [ ! -e target/debug/Frameworks ]; then
-            mkdir -p target/debug
-            ln -sf "$PWD/vendor/cef/macosarm64/Release" target/debug/Frameworks 2>/dev/null || \
-              cp -a "$PWD/vendor/cef/macosarm64/Release" target/debug/Frameworks
-          fi
-          ./target/debug/buffr-app --smoke-test --smoke-test-timeout-ms 120000
-          echo "smoke exit code: $?"
-
-      - name: run smoke (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: pwsh
-        run: |
-          # Windows resolves libcef.dll relative to the executable
-          # directory. Copy the CEF Release contents next to
-          # buffr-app.exe so the loader finds it without modifying PATH
-          # (PATH modifications inside pwsh don't reliably propagate to
-          # CreateProcess on Server runners).
-          $cef = "$pwd\vendor\cef\windows64\Release"
-          $dst = "$pwd\target\debug"
-          if (Test-Path $cef) {
-            Copy-Item -Path "$cef\*" -Destination $dst -Recurse -Force -ErrorAction SilentlyContinue
-          }
-          & .\target\debug\buffr-app.exe --smoke-test --smoke-test-timeout-ms 120000
-          $code = $LASTEXITCODE
-          Write-Host "smoke exit code: $code"
-          if ($code -ne 0) { exit $code }
-
-  linux:
-    name: linux build + test
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      CEF_PATH: ${{ github.workspace }}/vendor/cef/linux64
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-
-      - name: install CEF runtime deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config \
-            libgtk-3-dev libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 \
-            libxcomposite1 libxdamage1 libxrandr2 libxkbcommon0 libxshmfence1 \
-            libdrm2 libgbm1 libpango-1.0-0 libasound2-dev \
-            libx11-xcb1 libxcb-dri3-0 libcups2 libxss1 libxtst6 \
-            libgl1 libegl1 libgles2 \
-            libglib2.0-dev
-
-      - name: install rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-          cache: false
-      - run: rustup update --no-self-update stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: linux-build
-
-      - name: cache CEF binary distribution
-        uses: actions/cache@v5
-        with:
-          path: vendor/cef
-          key: cef-linux64-${{ hashFiles('xtask/src/main.rs') }}
-
-      - name: fetch CEF
-        run: cargo xtask fetch-cef
-
-      - name: install cargo-nextest
-        uses: taiki-e/install-action@nextest
-
-      - name: cargo build
-        run: cargo build --workspace
-
-      # nextest replaces `cargo test` for unit/integration tests. Process
-      # per test binary + smart scheduling typically beats the stock
-      # runner on multi-crate workspaces. Doctests aren't covered by
-      # nextest, so they get a separate `cargo test --doc` pass.
-      - name: cargo nextest run
-        run: cargo nextest run --workspace --no-fail-fast
-
-      - name: cargo test (doctests)
-        run: cargo test --workspace --doc
-
-      # xvfb-based smoke test removed — buffr now refuses non-Wayland sessions
-      # on Linux (X11 dropped). Resurrecting requires a headless Wayland
-      # compositor (weston-headless, sway-headless, cage) which is more CI
-      # setup than the smoke is worth. Workspace build + 848 unit tests
-      # already validate startup paths.
-
-  linux-osr:
-    name: linux build + lint (osr feature)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      CEF_PATH: ${{ github.workspace }}/vendor/cef/linux64
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-
-      - name: install CEF runtime deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config \
-            libgtk-3-dev libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 \
-            libxcomposite1 libxdamage1 libxrandr2 libxkbcommon0 libxshmfence1 \
-            libdrm2 libgbm1 libpango-1.0-0 libasound2-dev \
-            libx11-xcb1 libxcb-dri3-0 libcups2 libxss1 libxtst6 \
-            libgl1 libegl1 libgles2 \
-            libglib2.0-dev
-
-      - name: install rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
-          cache: false
-      - run: rustup update --no-self-update stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: linux-build-osr
-
-      - name: cache CEF binary distribution
-        uses: actions/cache@v5
-        with:
-          path: vendor/cef
-          key: cef-linux64-${{ hashFiles('xtask/src/main.rs') }}
-
-      - name: fetch CEF
-        run: cargo xtask fetch-cef
-
-      # No smoke test for the osr job — `BrowserHost::new_osr` and
-      # `OsrHost::new` are scaffolded with `unimplemented!()` until
-      # Phase 3 lands. We only verify the feature-gated code compiles
-      # and is clippy-clean.
-      - name: cargo build (osr)
-        run: cargo build --workspace --features osr
-
-      - name: cargo clippy (osr)
-        run:
-          cargo clippy --workspace --all-targets --features osr -- -D warnings
-
-  deny:
-    name: cargo-deny
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-      - uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          command: check
-          arguments: --all-features
-
-  machete:
-    name: cargo-machete
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-      # The action falls back to `cargo install cargo-machete` when the
-      # GitHub API lookup of the latest release fails (rate-limited on
-      # shared runners). That builds the newest release, which may need a
-      # newer Rust than rust-toolchain.toml pins, so build with stable as
-      # the other jobs do.
-      - name: install rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-          cache: false
-      # Pinned to a full commit SHA, not `@main`: a moving ref would let a
-      # compromise of that repo execute arbitrary code in this workflow on
-      # the next push. Bump the SHA and the trailing comment together.
-      - uses: bnjbvr/cargo-machete@ac30a525c0a8d163a92d727b3ff079ee3f6ecb08 # v0.9.2
 
   bundle-macos-cross:
     # Cross-bundle the macOS .app on a Linux runner. Catches
@@ -1358,15 +1192,19 @@ jobs:
   publish-github-release:
     name: Publish GitHub release
     needs:
+      - linux
+      - windows
+      - macos
       - bundle-macos-cross
       - linux-package
       - macos-package
       - windows-package
       - flatpak
       - snap
-    if: >-
-      github.event_name == 'workflow_dispatch' || (github.event_name == 'push'
-      && startsWith(github.ref, 'refs/tags/v'))
+    # A `v*` tag only, whether it was pushed or the run dispatched on it: the
+    # version check below cannot pass on a branch. The jobs that need this one
+    # are skipped with it.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1659,13 +1497,10 @@ jobs:
   ci-result:
     name: CI result
     needs:
-      - lint
-      - edit-mode-e2e
-      - smoke
       - linux
-      - linux-osr
-      - deny
-      - machete
+      - windows
+      - macos
+      - edit-mode-e2e
       - bundle-macos-cross
       - linux-package
       - macos-package

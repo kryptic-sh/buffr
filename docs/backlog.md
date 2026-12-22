@@ -29,16 +29,6 @@ whose inputs changed, judged from the PR's changed files. Not started.
   and any release job's `needs` must tolerate it; one summary job to require is
   the usual answer.
 
-## CI
-
-- **Add a cargo-audit job to CI.** (2026-11-28.) The owner wants every
-  kryptic-sh repo we own to run both cargo-deny and cargo-audit in CI. This one
-  runs cargo-deny (`.github/workflows/ci.yml`) but has no cargo-audit job. lyr's
-  `.github/workflows/ci.yml` is the model: an `audit` job on `ubuntu-latest`
-  that installs `cargo-audit` with `taiki-e/install-action@v2` and runs plain
-  `cargo audit`, which fails only on vulnerabilities (unmaintained and yanked
-  crates are warnings).
-
 ## Dependencies
 
 - **Move the whole windowing and rendering stack to crcbl.** (2026-12-22, the
@@ -56,15 +46,14 @@ whose inputs changed, judged from the PR's changed files. Not started.
     text rendering.
   - **wayr leftovers** (wayr itself is being retired; buffr went back to winit
     in c0248c0, 2026-05-25, and no other kryptic-sh crate depends on it):
-    buffr-modal's optional `wayr` feature and `wayr_adapter` module (only CI's
-    `--all-features` clippy compiles it), `apps/buffr-poc` (outside the
-    workspace), the `wayr` workspace dependency and exclude comment in
-    `Cargo.toml`, the `wayr_key_to_planned` name (section 5), and comments in
-    `.github/workflows/ci.yml` that still say Linux runs on wayr. wayr itself is
-    retired (2026-12-22): a final 0.2.2 carries the notice and the repo is
-    archived, and **every wayr version on crates.io is to be yanked once
-    buffr-modal's optional `wayr = "0.2"` dependency is gone** — Cargo locks
-    optional dependencies too, so yanking first would make buffr's
+    buffr-modal's optional `wayr` feature and `wayr_adapter` module (no CI job
+    compiles it) and its `wayr` dependency in `crates/buffr-modal/Cargo.toml`,
+    `apps/buffr-poc` (outside the workspace), the exclude comment in the root
+    `Cargo.toml` that names wayr, and the `wayr_key_to_planned` name (section
+    5). wayr itself is retired (2026-12-22): a final 0.2.2 carries the notice
+    and the repo is archived, and **every wayr version on crates.io is to be
+    yanked once buffr-modal's optional `wayr = "0.2"` dependency is gone** —
+    Cargo locks optional dependencies too, so yanking first would make buffr's
     `cargo update` fail.
   - **Not checked yet:** what crcbl offers for each piece (windows, input,
     surfaces, text), whether CEF's off-screen frames and buffr-webkit's
@@ -86,8 +75,8 @@ whose inputs changed, judged from the PR's changed files. Not started.
   `jiff::Timestamp` with `jiff::SignedDuration`. Until it is gone, `deny.toml`
   ignores RUSTSEC-2026-0543 (an `[advisories] ignore` entry with a reason, as
   sqeel and tikr do), since the advisory fails `cargo deny check advisories` and
-  so CI's cargo-deny job; dropping chrono means removing that entry in the same
-  change, and confirming `cargo tree -i chrono` is empty first. Open before
+  so CI's cargo-deny check; dropping chrono means removing that entry in the
+  same change, and confirming `cargo tree -i chrono` is empty first. Open before
   deciding: whether anything persisted or sent over IPC is chrono's serde form
   of `DateTime<Utc>`, and whether jiff's `Timestamp` serde reads it back (not
   checked).
@@ -189,8 +178,8 @@ has observed.
   `#[cfg(windows)]` path is cross-compiled and linted but **never executed** —
   including this review's supervisor fixes (`STILL_ACTIVE` misread, non-zero
   exit handling, argument quoting, the environment block) and the rewritten
-  `restart_on_crash_windows.rs`. Adding a Windows test job is the single
-  highest-value CI change left.
+  `restart_on_crash_windows.rs`. Running the tests in the `windows` job is the
+  single highest-value CI change left.
 - **Five tests fail on a local Windows run (2026-11-17, Rust 1.100).** All of
   `restart_on_crash_windows.rs` fails with the supervisor reporting "failed to
   spawn child C:\WINDOWS\system32\cmd.exe: CreateProcessW failed: Access is
@@ -387,6 +376,34 @@ methods instead of cutting a range. The natural groups:
   `buffr-app` under `gdb` (`ptrace_scope=1` blocks attaching). The log line
   "'--ozone-platform=wayland' is not compatible with Vulkan" is benign: working
   148 builds print it too.
+- **The supervisor's `--help` is out of date.** The doc comment on `Cli` in
+  `apps/buffr/src/main.rs` is what `buffr --help` prints. It says "Linux and
+  macOS in this release", though the `windows` module supervises too, and
+  `--heartbeat-disable` speaks of the UDS heartbeat, which on Windows is a named
+  pipe.
+- **`apps/buffr-poc` and `crates/buffr-webkit` name another homepage.** Both set
+  `homepage = "https://kryptic.sh"`; the workspace's is the project page. They
+  are outside the workspace, so they cannot inherit it, and neither is packaged.
+- **The AUR `depends` list is written twice**, in `pkg/aur/PKGBUILD-bin.in`
+  (published as `buffr-bin`) and in `xtask/templates/PKGBUILD.in` (the source
+  PKGBUILD, not published). Nothing keeps the two in step.
+- **The source PKGBUILD template installs fewer runtime files than the other
+  packages ship.** `package()` in `xtask/templates/PKGBUILD.in` installs
+  `libcef.so`, `locales/`, the `*.pak` files and `icudtl.dat`; `stage_payload`
+  in `xtask/src/main.rs` also ships `v8_context_snapshot.bin`, `libEGL.so`,
+  `libGLESv2.so`, `libvk_swiftshader.so`, `libvulkan.so.1` and
+  `vk_swiftshader_icd.json`. Found by reading; the PKGBUILD was not built.
+  Neither names `chrome-sandbox`, and whether an installed package needs it was
+  not checked.
+- **The `osr` feature gates no code.** buffr-cef and buffr-core declare
+  `osr = []` and no `cfg` names it, since off-screen rendering is always
+  compiled in. CI's `linux` job still runs clippy and a build with it. Dropping
+  the feature and both runs loses nothing that is compiled today.
+- **`brew-tap` and `scoop-bucket` publish prerelease tags, `aur-bin` skips
+  them.** No comment says whether that is meant. Decide before the first
+  prerelease.
+- **A red e2e run does not stop a release.** `publish-github-release` in
+  `.github/workflows/ci.yml` does not need `edit-mode-e2e`.
 
 ---
 
