@@ -7,8 +7,21 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
-description = "Crash-restart + hang watchdog supervisor for the buffr browser. Linux default entrypoint (Round 3/5 of #28)."
+description = "Vim-inspired, GPU-accelerated web browser built on CEF"
 publish = false
+
+# Package values Cargo has no field for, filled into the packages
+# `cargo xtask` renders (xtask/src/package_meta.rs). Not
+# `[package.metadata.kryptic]`: the shared kryptic-sh/actions read that table
+# and refuse keys they do not know.
+[package.metadata.buffr]
+# One paragraph, for the deb extended description, the rpm %description, the
+# snap description and the AppStream <description>.
+long-description = "buffr is a modal web browser that pairs a Vim-flavored input layer with a Chromium-backed page renderer. Tabs, bookmarks, history, downloads, and per-origin permissions live locally in SQLite."
+# LSMinimumSystemVersion of every bundle plist, and the cask's
+# `depends_on macos:`. CEF 156 (branch 8078) sets `CEF_TARGET_SDK "13.0"` in
+# its cef_variables.cmake: Chromium 151 and later need macOS 13.
+macos-minimum = "13.0"
 
 [[bin]]
 name = "buffr"

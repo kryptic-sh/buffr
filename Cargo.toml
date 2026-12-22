@@ -44,7 +44,7 @@ edition = "2024"
 rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/kryptic-sh/buffr"
-homepage = "https://kryptic.sh"
+homepage = "https://www.kryptic.sh/projects/buffr/"
 authors = ["mxaddict <mxaddict@kryptic.sh>"]
 # Monorepo private — no member is published to crates.io. The `buffr`
 # name on crates.io is yanked; binary distribution is via release artifacts.

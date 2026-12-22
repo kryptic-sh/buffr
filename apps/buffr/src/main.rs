@@ -57,8 +57,8 @@ mod supervisor;
 #[command(
     name = "buffr",
     version = env!("CARGO_PKG_VERSION"),
-    about = "Crash-restart + hang watchdog for buffr-app. Forwards args to the buffr-app \
-             browser binary and restarts on crash or hang. Linux only in this release.",
+    // `-h` shows Cargo's description; `--help` the doc comment above.
+    about,
     // Allow unknown args so everything after the supervisor flags is forwarded.
     allow_hyphen_values = true,
 )]

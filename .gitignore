@@ -28,11 +28,15 @@ target/
 /flatpak/sh.kryptic.buffr.png
 /flatpak/sh.kryptic.buffr.desktop
 /flatpak/.flatpak-builder
+# Filled from sh.kryptic.buffr.metainfo.xml.in by `cargo xtask package-linux`.
+/flatpak/sh.kryptic.buffr.metainfo.xml
 
 # Snap build state. snapcraft resolves `source: payload` relative to the
 # project root, so the staged tree lands at /payload, not /snap/payload.
 /payload
 /snap/buffr-*.tar.gz
+# Filled from snapcraft.yaml.in by `cargo xtask package-linux`.
+/snap/snapcraft.yaml
 /buffr-*.snap
 /buffr-*.snap.sha256
 

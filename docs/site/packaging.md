@@ -50,14 +50,18 @@ You'll get:
 target/dist/linux/
 ├── buffr-<version>-amd64.deb
 ├── buffr-<version>-x86_64.rpm
-└── buffr-<version>-x86_64.tar.gz
+├── buffr-<version>-x86_64.tar.gz
+├── PKGBUILD
+├── snapcraft.yaml
+└── sh.kryptic.buffr.metainfo.xml
 ```
 
-`<version>` is `[workspace.package] version` from the root `Cargo.toml`, stamped
-in by the xtask.
-
-The PKGBUILD is written to `pkg/aur/PKGBUILD` (in-tree, not under `target/`) —
-its `pkgver` field is rewritten to match the workspace version on every run.
+`<version>` is the `buffr` package's version, read with `cargo metadata` and
+stamped in by the xtask. Every other package value (name, description, license,
+homepage, maintainer) comes from the same `Cargo.toml`, and
+`[package.metadata.buffr]` there holds the long description and the macOS
+minimum; the templates (`xtask/templates/`, `pkg/`, `snap/snapcraft.yaml.in`,
+`flatpak/sh.kryptic.buffr.metainfo.xml.in`) hold only placeholders.
 
 ### Variant flags
 
@@ -100,6 +104,7 @@ Layout on disk:
 ├── libcef.so
 ├── *.pak / icudtl.dat / v8_context_snapshot.bin
 ├── locales/
+├── LICENSE
 └── icon.png
 /usr/share/applications/buffr.desktop
 /usr/share/icons/hicolor/512x512/apps/buffr.png
@@ -147,16 +152,15 @@ actually ships, `makepkg` will 404. The `sha256sums=('SKIP')` entry is
 intentional — replace it with the tarball's real digest at release time:
 
 ```sh
-updpkgsums pkg/aur/PKGBUILD
+updpkgsums target/dist/linux/PKGBUILD
 ```
 
-`pkgver` is rewritten on every `cargo xtask package-linux` invocation to match
-`[workspace.package].version`; manual edits are clobbered.
+It is written on every `cargo xtask package-linux` invocation (variant `aur` or
+`all`), filled from Cargo.toml; manual edits are clobbered.
 
 ### Local install
 
-Copy `pkg/aur/PKGBUILD` (and `pkg/buffr.desktop` + `pkg/buffr.png`, which the
-`package()` step references) to a clean dir and:
+Copy `target/dist/linux/PKGBUILD` to a clean dir and:
 
 ```sh
 makepkg -si
@@ -305,7 +309,9 @@ Depends and the rpm's `gtk3` Requires can drop.
 
 ## Snap
 
-`snap/snapcraft.yaml` builds a `.snap` bundle from the same runtime tarball the
+`snapcraft.yaml` (filled from `snap/snapcraft.yaml.in` by
+`cargo xtask package-linux`, beside the tarball; CI places it at
+`snap/snapcraft.yaml`) builds a `.snap` bundle from the same runtime tarball the
 flatpak job uses. CI extracts the tarball into `payload/` at the **repo root**
 (snapcraft resolves `source: payload` relative to the project root, not the
 `snap/` directory) and runs `snapcore/action-build@v1`, which boots an LXD VM,

@@ -11,7 +11,7 @@
   `libxcomposite1`, `libxdamage1`, `libxrandr2`, `libxkbcommon0`,
   `libxshmfence1`, `libdrm2`, `libgbm1`, `libpango-1.0`, `libasound2`,
   `libx11-xcb1`, `libcups2`, `libxss1`, `libxtst6`.
-- macOS 12+, Xcode command-line tools.
+- macOS 13+, Xcode command-line tools.
 - Windows 10+, MSVC build tools.
 
 For a Mac-specific first-run checklist, including Homebrew packages and the
@@ -184,8 +184,8 @@ stamps it into every filename, so there is nothing to keep in sync by hand.
 
 `dpkg-deb` is auto-detected; when it is missing the xtask leaves the staging
 tree at `target/<profile>/buffr-deb/` and prints a warning rather than failing.
-The AUR PKGBUILD is regenerated at `pkg/aur/PKGBUILD` with the current workspace
-version on every run.
+The source-build PKGBUILD is written to `target/dist/linux/PKGBUILD`, filled
+from the `buffr` package's `Cargo.toml`, on every run.
 
 Full guide (layout, depends, glibc, sandbox caveats, signing TODO):
 [`docs/site/packaging.md`](./packaging.md).

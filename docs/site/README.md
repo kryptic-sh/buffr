@@ -1,7 +1,7 @@
 # buffr
 
-Vim-modal browser. Native shell, GPU-accelerated compositing via CEF. Keyboard
-first. No Electron. No web UI for chrome.
+Vim-inspired, GPU-accelerated web browser built on CEF. Keyboard first. No
+Electron. No web UI for chrome.
 
 This site is the user-facing docs surface. The chapter list on the left covers:
 

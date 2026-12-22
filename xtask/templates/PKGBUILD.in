@@ -1,20 +1,22 @@
-# Maintainer: kryptic.sh <hello at kryptic dot sh>
-pkgname=buffr
+# Maintainer: {MAINTAINER}
+pkgname={NAME}
 pkgver={VERSION}
 pkgrel=1
-pkgdesc="Vim-inspired browser. Native, GPU-accelerated. Rust + CEF."
+pkgdesc="{DESCRIPTION}"
 arch=('x86_64')
-url="https://buffr.kryptic.sh/"
-license=('MIT')
+url="{HOMEPAGE}"
+license=("{LICENSE}")
 depends=('gtk3' 'nss' 'libxss' 'alsa-lib' 'mesa' 'libxshmfence' 'libxkbcommon' 'libxkbcommon-x11' 'libglvnd')
 makedepends=('rust' 'cargo' 'cmake')
-source=("https://github.com/kryptic-sh/buffr/archive/v${pkgver}.tar.gz")
+source=("{REPOSITORY}/archive/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
 
 build() {
     cd "$srcdir/$pkgname-$pkgver"
     cargo xtask fetch-cef
     cargo build --release --workspace
+    # The desktop entry is a template filled from Cargo.toml.
+    cargo xtask render desktop --out target/release/buffr.desktop
 }
 
 package() {
@@ -26,8 +28,9 @@ package() {
     cp -r target/release/locales "$pkgdir/opt/buffr/locales"
     install -Dm644 -t "$pkgdir/opt/buffr/" target/release/*.pak
     install -Dm644 target/release/icudtl.dat "$pkgdir/opt/buffr/icudtl.dat"
-    install -Dm644 pkg/buffr.desktop "$pkgdir/usr/share/applications/buffr.desktop"
+    install -Dm644 target/release/buffr.desktop "$pkgdir/usr/share/applications/buffr.desktop"
     install -Dm644 pkg/buffr.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/buffr.png"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     mkdir -p "$pkgdir/usr/local/bin"
     ln -sf /opt/buffr/buffr "$pkgdir/usr/local/bin/buffr"
     ln -sf /opt/buffr/buffr-app "$pkgdir/usr/local/bin/buffr-app"

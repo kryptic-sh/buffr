@@ -13,24 +13,26 @@
 # Build: CI extracts buffr-<ver>-<arch>.tar.gz and points snapcraft at
 # the runtime tree. The `dump` plugin copies it into the snap's
 # `usr/share/buffr/` and `apps:` exposes the binary as `buffr`.
-name: buffr
-title: buffr
-version: '0.1.0'
-summary: Vim-inspired browser. Native, GPU-accelerated.
-description: |
-  buffr is a modal web browser that pairs a Vim-flavored input layer
-  with a Chromium-backed page renderer. Tabs, bookmarks, history,
-  downloads, and per-origin permissions live locally in SQLite;
-  everything ships in one binary.
+#
+# This is a template: `cargo xtask package-linux --variant tarball` (and
+# `all`) fills in the placeholders from the `buffr` package's Cargo.toml,
+# each as a JSON string, and writes target/dist/linux/snapcraft.yaml beside
+# the tarball. CI's snap job takes that file as snap/snapcraft.yaml; a local
+# snapcraft run copies it there first.
+name: {NAME}
+title: {NAME}
+version: {VERSION}
+summary: {DESCRIPTION}
+description: {LONG_DESCRIPTION}
 
 confinement: classic
 grade: stable
 base: core24
-license: MIT
-contact: hello@kryptic.sh
-issues: https://github.com/kryptic-sh/buffr/issues
-website: https://buffr.kryptic.sh
-source-code: https://github.com/kryptic-sh/buffr
+license: {LICENSE}
+contact: {MAINTAINER_EMAIL}
+issues: {ISSUES}
+website: {HOMEPAGE}
+source-code: {REPOSITORY}
 
 # `platforms` replaces the deprecated `architectures` key for core24.
 # Each entry maps a build host arch to a target arch; CI's matrix runs
@@ -44,9 +46,9 @@ platforms:
     build-on: [arm64]
     build-for: [arm64]
 
-# CI overrides nothing here — `parts.buffr.source` is `payload`, which
-# snapcraft resolves relative to the PROJECT ROOT, not this directory.
-# Local snapcraft runs need the same staging, from the repo root:
+# `parts.buffr.source` is `payload`, which snapcraft resolves relative to
+# the PROJECT ROOT, not this directory. Local snapcraft runs need the same
+# staging, from the repo root:
 # `mkdir -p payload && tar xzf buffr-*.tar.gz -C payload --strip-components=1`.
 parts:
   buffr:

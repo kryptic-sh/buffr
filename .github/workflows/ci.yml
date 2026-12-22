@@ -659,6 +659,7 @@ jobs:
           test -f target/debug/Buffr.app/Contents/Info.plist
           test -f target/debug/Buffr.app/Contents/PkgInfo
           test -f target/debug/Buffr.app/Contents/MacOS/buffr-app
+          test -f target/debug/Buffr.app/Contents/Resources/LICENSE
           test -d "target/debug/Buffr.app/Contents/Frameworks/Chromium Embedded Framework.framework"
           test -f "target/debug/Buffr.app/Contents/Frameworks/Buffr Helper.app/Contents/Info.plist"
           test -f "target/debug/Buffr.app/Contents/Frameworks/Buffr Helper.app/Contents/MacOS/Buffr Helper"
@@ -666,10 +667,13 @@ jobs:
           xmllint --noout "target/debug/Buffr.app/Contents/Frameworks/Buffr Helper.app/Contents/Info.plist"
 
   linux-package:
-    # Cross-build the .deb / .rpm / AUR PKGBUILD on a Linux runner. No
-    # signing in this round — the release pipeline takes that over.
-    # The job verifies the bundle scripts produce installable artifacts
-    # and that `dpkg-deb -I` / `rpm -qpi` parse the resulting metadata.
+    # Cross-build the .deb / .rpm / tarball / source PKGBUILD on a Linux
+    # runner, plus the snapcraft.yaml and AppStream metainfo the snap and
+    # flatpak jobs package the tarball with, all filled from the `buffr`
+    # package's Cargo.toml. No signing in this round — the release pipeline
+    # takes that over. The job verifies the bundle scripts produce
+    # installable artifacts and that `dpkg-deb -I` / `rpm -qpi` parse the
+    # resulting metadata.
     name: linux package (${{ matrix.platform }}) (dry run; publishes on v* tags)
     needs: [linux]
     # Skipped on PRs only — runs on every main push + tag + manual
@@ -774,6 +778,7 @@ jobs:
           tar tzf "${tarballs[0]}" | grep -q '/buffr$'
           tar tzf "${tarballs[0]}" | grep -q '/buffr-app$'
           tar tzf "${tarballs[0]}" | grep -q '/libcef.so$'
+          tar tzf "${tarballs[0]}" | grep -q '/LICENSE$'
           echo "tarball OK: ${tarballs[0]}"
 
       - name: smoke test extracted tarball
@@ -810,10 +815,12 @@ jobs:
       - name: validate PKGBUILD
         run: |
           set -e
-          test -f pkg/aur/PKGBUILD
-          grep -q '^pkgname=buffr$' pkg/aur/PKGBUILD
-          grep -q '^pkgver=' pkg/aur/PKGBUILD
-          grep -q "sha256sums=('SKIP')" pkg/aur/PKGBUILD
+          pkgbuild=target/dist/linux/PKGBUILD
+          test -f "$pkgbuild"
+          grep -q '^pkgname=buffr$' "$pkgbuild"
+          grep -q '^pkgver=' "$pkgbuild"
+          grep -q "sha256sums=('SKIP')" "$pkgbuild"
+          bash -n "$pkgbuild"
           echo "PKGBUILD OK"
 
       - name: compute sha256 checksums
@@ -831,6 +838,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: buffr-linux-${{ matrix.platform }}
+          # snapcraft.yaml and the metainfo land beside the tarball where
+          # the snap and flatpak jobs download this artifact (snap/ and
+          # flatpak/). The release upload lists its files by name, so it
+          # skips them.
           path: |
             target/dist/linux/buffr-*.deb
             target/dist/linux/buffr-*.deb.sha256
@@ -838,6 +849,8 @@ jobs:
             target/dist/linux/buffr-*.rpm.sha256
             target/dist/linux/buffr-*.tar.gz
             target/dist/linux/buffr-*.tar.gz.sha256
+            target/dist/linux/snapcraft.yaml
+            target/dist/linux/sh.kryptic.buffr.metainfo.xml
           if-no-files-found: error
           retention-days: 14
 
@@ -1074,6 +1087,7 @@ jobs:
           $smokeDir = Join-Path $env:RUNNER_TEMP "buffr-smoke"
           if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
           Expand-Archive -Path $zip.FullName -DestinationPath $smokeDir
+          if (-not (Test-Path "$smokeDir\LICENSE")) { Write-Error "LICENSE missing from zip"; exit 1 }
           & "$smokeDir\buffr.exe" --version
           if ($LASTEXITCODE -ne 0) { Write-Error "buffr --version failed ($LASTEXITCODE)"; exit 1 }
           & "$smokeDir\buffr.exe" --help | Out-Null
@@ -1145,6 +1159,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # Brings sh.kryptic.buffr.metainfo.xml too, filled by linux-package,
+      # which the manifest installs from beside itself.
       - name: download linux tarball artifact
         uses: actions/download-artifact@v8
         with:
@@ -1213,13 +1229,14 @@ jobs:
 
       - name: Stage desktop entry
         run: |
-          # The unified .desktop source is `pkg/buffr.desktop`. Flatpak
-          # AppStream rules require the .desktop filename + AppStream id
-          # to match (`sh.kryptic.buffr`), and the icon name inside the
-          # flatpak sandbox is the prefixed form. Rename + rewrite Icon=
-          # in one step here so the canonical file stays single-source.
+          # The tarball carries the desktop entry xtask filled from
+          # `pkg/buffr.desktop.in`. Flatpak AppStream rules require the
+          # .desktop filename + AppStream id to match (`sh.kryptic.buffr`),
+          # and the icon name inside the flatpak sandbox is the prefixed
+          # form. Rename + rewrite Icon= in one step here so the template
+          # stays single-source.
           sed 's|^Icon=buffr$|Icon=sh.kryptic.buffr|' \
-            pkg/buffr.desktop > flatpak/sh.kryptic.buffr.desktop
+            flatpak/payload/buffr.desktop > flatpak/sh.kryptic.buffr.desktop
 
       - name: Resolve version from tarball filename
         id: ver
@@ -1283,6 +1300,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # Brings snap/snapcraft.yaml too: linux-package fills it from
+      # snap/snapcraft.yaml.in and the `buffr` package's Cargo.toml.
       - name: download linux tarball artifact
         uses: actions/download-artifact@v8
         with:
@@ -1306,15 +1325,6 @@ jobs:
           base=$(basename "$f" "-${{ matrix.tar_arch }}.tar.gz")
           VERSION="${base#buffr-}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Pin snap version
-        run: |
-          set -euo pipefail
-          VERSION="${{ steps.ver.outputs.version }}"
-          # snapcraft.yaml ships `version: "0.1.0"` as a placeholder so
-          # local builds work; rewrite to the live tag before snapcraft
-          # consumes it.
-          sed -i "s/^version: .*/version: \"${VERSION}\"/" snap/snapcraft.yaml
 
       - name: Build snap
         uses: snapcore/action-build@v1
@@ -1368,12 +1378,14 @@ jobs:
 
       - name: Verify tag matches Cargo.toml version
         shell: bash
+        # The runner's cargo, with the toolchain rust-toolchain.toml names.
         run: |
           set -euo pipefail
           TAG="${{ github.ref_name }}"
-          CARGO_VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          CARGO_VER=$(cargo metadata --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "buffr") | .version')
           if [ "v$CARGO_VER" != "$TAG" ]; then
-            echo "::error::tag $TAG does not match workspace.package version v$CARGO_VER"
+            echo "::error::tag $TAG does not match the buffr package's version v$CARGO_VER"
             exit 1
           fi
 
@@ -1424,148 +1436,47 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   aur-bin:
-    # AUR auto-publish for `buffr-bin`. Pulls the just-uploaded tarball
-    # checksums off the release, renders pkg/aur/PKGBUILD-bin.in,
-    # generates .SRCINFO, and pushes to the AUR repo over SSH. Lives here
-    # (not a separate workflow) because GITHUB_TOKEN-created releases don't
-    # fire downstream `on: release` triggers; running as a
+    # AUR auto-publish for `buffr-bin`, through kryptic-sh/actions' aur-bin:
+    # it reads the just-uploaded tarball checksums off the release, fills
+    # pkg/aur/PKGBUILD-bin.in (name, description, homepage, license and
+    # maintainer from the `buffr` package's Cargo.toml), writes .SRCINFO
+    # and the AUR repo's 0BSD LICENSE, checks them in an Arch container,
+    # and pushes to the AUR over SSH. Lives here (not a separate workflow)
+    # because GITHUB_TOKEN-created releases don't fire downstream
+    # `on: release` triggers; running as a
     # `needs: [publish-github-release]` job sidesteps the cascade entirely.
+    # The action refuses prerelease tags (a pkgver cannot hold a hyphen),
+    # so they skip this job.
     #
     # Required org/repo secret:
     #   AUR_SSH_KEY  — ed25519 private key whose public half is registered
     #                  on the AUR account that owns the `buffr-bin` package.
     name: Publish buffr-bin to AUR
     needs: [publish-github-release]
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
-    container: mirror.gcr.io/library/archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
     steps:
-      - name: Install build deps
-        run: |
-          set -euo pipefail
-          # base-devel pulls in makepkg + fakeroot. openssh + git for
-          # the AUR push. curl fetches the sha256 sidecars off the
-          # release without needing the GitHub CLI.
-          pacman -Sy --noconfirm --needed base-devel git openssh curl
-
+      # The action runs `cargo metadata` here: the runner's cargo, with
+      # the toolchain rust-toolchain.toml names.
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-      - name: Resolve version
-        id: tag
-        run: |
-          set -euo pipefail
-          TAG="${{ github.ref_name }}"
-          VERSION="${TAG#v}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "release tag: $TAG (pkgver=$VERSION)"
-
-      - name: Fetch tarball sha256 sidecars
-        id: sha
-        run: |
-          set -euo pipefail
-          V="${{ steps.tag.outputs.version }}"
-          BASE="https://github.com/kryptic-sh/buffr/releases/download/v${V}"
-          # publish-github-release uploaded both arches before this job
-          # ran (we `needs: [publish-github-release]`), so the sidecars
-          # are guaranteed to exist.
-          for arch in x86_64 aarch64; do
-            curl -fsSL "$BASE/buffr-${V}-${arch}.tar.gz.sha256" -o "sha.${arch}"
-          done
-          # sidecar format: `<hash>  <filename>` — keep first column.
-          echo "x86_64=$(awk '{print $1}' sha.x86_64)" >> "$GITHUB_OUTPUT"
-          echo "aarch64=$(awk '{print $1}' sha.aarch64)" >> "$GITHUB_OUTPUT"
-
-      - name: Render PKGBUILD
-        run: |
-          set -euo pipefail
-          mkdir -p out
-          sed \
-            -e "s/{VERSION}/${{ steps.tag.outputs.version }}/g" \
-            -e "s/{SHA256_X86_64}/${{ steps.sha.outputs.x86_64 }}/g" \
-            -e "s/{SHA256_AARCH64}/${{ steps.sha.outputs.aarch64 }}/g" \
-            pkg/aur/PKGBUILD-bin.in > out/PKGBUILD
-          echo "--- rendered PKGBUILD ---"
-          cat out/PKGBUILD
-
-      - name: Generate .SRCINFO
-        run: |
-          set -euo pipefail
-          # makepkg refuses to run as root. The archlinux:latest image's
-          # `nobody` user has an expired password (`su: User account has
-          # expired`), so we provision a fresh build user instead.
-          useradd -m builder
-          chown -R builder:builder out
-          # `su` parses options BEFORE the username; anything after gets
-          # passed to the shell. The previous form `su builder -s /bin/bash
-          # -c '...'` made bash read commands from stdin (`-s`) and exit
-          # silently with code 0 — makepkg never ran. Put `-s` first.
-          su -s /bin/bash builder -c 'cd out && makepkg --printsrcinfo > .SRCINFO'
-          echo "--- .SRCINFO ---"
-          cat out/.SRCINFO
-
-      - name: Configure SSH for AUR
-        env:
-          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
-        run: |
-          set -euo pipefail
-          install -dm700 ~/.ssh
-          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-          # Pinned host keys — see the comment above the push step.
-          # Source: ssh-keyscan aur.archlinux.org (fingerprints RSA
-          # SHA256:5s5cIyReIfNNVGRFdDbe3hdYiI5OelHGpw2rOUud3Q8, ED25519
-          # SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4).
-          cat > ~/.ssh/known_hosts <<'KNOWN_HOSTS_EOF'
-          aur.archlinux.org ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDKF9vAFWdgm9Bi8uc+tYRBmXASBb5cB5iZsB7LOWWFeBrLp3r14w0/9S2vozjgqY5sJLDPONWoTTaVTbhe3vwO8CBKZTEt1AcWxuXNlRnk9FliR1/eNB9uz/7y1R0+c1Md+P98AJJSJWKN12nqIDIhjl2S1vOUvm7FNY43fU2knIhEbHybhwWeg+0wxpKwcAd/JeL5i92Uv03MYftOToUijd1pqyVFdJvQFhqD4v3M157jxS5FTOBrccAEjT+zYmFyD8WvKUa9vUclRddNllmBJdy4NyLB8SvVZULUPrP3QOlmzemeKracTlVOUG1wsDbxknF1BwSCU7CmU6UFP90kpWIyz66bP0bl67QAvlIc52Yix7pKJPbw85+zykvnfl2mdROsaT8p8R9nwCdFsBc9IiD0NhPEHcyHRwB8fokXTajk2QnGhL+zP5KnkmXnyQYOCUYo3EKMXIlVOVbPDgRYYT/XqvBuzq5S9rrU70KoI/S5lDnFfx/+lPLdtcnnEPk=
-          aur.archlinux.org ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBLMiLrP8pVi5BFX2i3vepSUnpedeiewE5XptnUnau+ZoeUOPkpoCgZZuYfpaIQfhhJJI5qgnjJmr4hyJbe/zxow=
-          aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN
-          KNOWN_HOSTS_EOF
-          chmod 600 ~/.ssh/known_hosts
-
-      - name: Push to AUR
-        # `GIT_SSH_COMMAND` injects ssh options inline so we don't depend on
-        # `~/.ssh/config` parsing (heredoc indent broke it previously).
-        # `StrictHostKeyChecking=yes` against the pinned `known_hosts`
-        # written in the step above: on an ephemeral runner `accept-new`
-        # always hits an empty known_hosts, which is `no` by another name.
-        #
-        # Paths are absolute and built HERE rather than in an `env:` block.
-        # An `env:` value reaches git with a literal `~`: git runs the
-        # command via `sh -c`, but tilde expansion never applies to the
-        # result of a parameter expansion, and ssh does not expand `~` in
-        # a `-o` value either. So `UserKnownHostsFile=~/.ssh/known_hosts`
-        # names a directory literally called `~` and no pin is ever read.
-        #
-        # That was harmless under the previous `accept-new`, which trusts
-        # whatever the host offers on first connect and so never consults
-        # the file — every release up to v0.14.6 published this way. It
-        # became fatal the moment this switched to `StrictHostKeyChecking
-        # =yes`, which failed v0.14.7 with "No ED25519 host key is known".
-        # Assigning in the step expands `$HOME` before git ever sees it.
-        run: |
-          set -euo pipefail
-          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
-          git config --global user.name  "buffr-ci"
-          git config --global user.email "ci@kryptic.sh"
-          git clone ssh://aur@aur.archlinux.org/buffr-bin.git aur-repo
-          # PKGBUILD + .SRCINFO are required; LICENSE (0BSD on the
-          # PKGBUILD itself) and .gitignore (exclude-all + force-add)
-          # are wiki recommendations.
-          cp out/PKGBUILD out/.SRCINFO aur-repo/
-          cp pkg/aur/LICENSE pkg/aur/.gitignore aur-repo/
-          cd aur-repo
-          git add PKGBUILD .SRCINFO LICENSE .gitignore
-          if git diff --cached --quiet; then
-            echo "no changes vs current AUR head; nothing to push"
-            exit 0
-          fi
-          git commit -m "buffr-bin ${{ steps.tag.outputs.version }}-1"
-          git push origin master
+      - uses: kryptic-sh/actions/aur-bin@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        with:
+          ssh-key: ${{ secrets.AUR_SSH_KEY }}
+          asset: '{NAME}-{VERSION}-{ARCH}.tar.gz'
+          template: pkg/aur/PKGBUILD-bin.in
+          files: pkg/aur/.gitignore
 
   brew-tap:
     # Homebrew Cask auto-publish to kryptic-sh/homebrew-tap. Fetches the
-    # arm64 dmg sha256 sidecar off the release, renders pkg/homebrew/buffr.rb.in,
-    # and pushes to the tap repo over SSH. Runs after `publish-github-release`
-    # so the dmg + sidecar are guaranteed to be uploaded before we fetch.
+    # arm64 dmg sha256 sidecar off the release, renders
+    # pkg/homebrew/buffr.rb.in with `cargo xtask render cask` (the rest from
+    # the `buffr` package's Cargo.toml), and pushes to the tap repo over SSH.
+    # kryptic-sh/actions' brew-tap writes formulas, not casks. Runs after
+    # `publish-github-release` so the dmg + sidecar are guaranteed to be
+    # uploaded before we fetch.
     #
     # Required org/repo secret (SELECTED-scope — must be granted to this repo):
     #   BREW_SSH_KEY  — ed25519 private key whose public half is a deploy key
@@ -1594,13 +1505,13 @@ jobs:
           echo "aarch64=$(awk '{print $1}' sha.aarch64-darwin)" >> "$GITHUB_OUTPUT"
 
       - name: Render cask
+        # The runner's cargo, with the toolchain rust-toolchain.toml names.
+        env:
+          SHA_AARCH64: ${{ steps.sha.outputs.aarch64 }}
         run: |
           set -euo pipefail
-          mkdir -p out
-          sed \
-            -e "s|{VERSION}|${{ steps.tag.outputs.version }}|g" \
-            -e "s|{SHA256_AARCH64_DARWIN}|${{ steps.sha.outputs.aarch64 }}|g" \
-            pkg/homebrew/buffr.rb.in > out/buffr.rb
+          cargo xtask render cask --out out/buffr.rb \
+            --set "SHA256_AARCH64_DARWIN=$SHA_AARCH64"
           echo "--- rendered cask ---"
           cat out/buffr.rb
 
@@ -1622,12 +1533,14 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
 
       - name: Push cask to homebrew-tap
-        # Absolute paths, built here not in `env:` — see the AUR push step
-        # for why a `~` inside an `env:` value never gets expanded. This
-        # job survived the switch to `StrictHostKeyChecking=yes` only
-        # because the runner image appends github.com's keys to
-        # /etc/ssh/ssh_known_hosts, so ssh verified against the global
-        # file while this job's own pin sat unread.
+        # Absolute paths, built here not in `env:`: git runs the command via
+        # `sh -c`, but tilde expansion never applies to the result of a
+        # parameter expansion, and ssh does not expand `~` in a `-o` value,
+        # so a `~` from an `env:` value names a directory literally called
+        # `~` and the pin is never read. This job survived the switch to
+        # `StrictHostKeyChecking=yes` only because the runner image appends
+        # github.com's keys to /etc/ssh/ssh_known_hosts, so ssh verified
+        # against the global file while this job's own pin sat unread.
         run: |
           set -euo pipefail
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/brew -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
@@ -1648,7 +1561,9 @@ jobs:
   scoop-bucket:
     # Scoop manifest auto-publish to kryptic-sh/scoop-bucket. Fetches the
     # Windows x64 + arm64 zip sha256 sidecars off the release, renders
-    # pkg/scoop/buffr.json.in, and pushes to the bucket repo over SSH.
+    # pkg/scoop/buffr.json.in with `cargo xtask render scoop` (the rest from
+    # the `buffr` package's Cargo.toml), and pushes to the bucket repo over
+    # SSH. kryptic-sh/actions' scoop-bucket cannot name buffr's zips.
     # Runs after `publish-github-release` so the zips + sidecars are
     # guaranteed to be uploaded before we fetch.
     #
@@ -1682,14 +1597,14 @@ jobs:
           echo "arm64=$(awk '{print $1}' sha.arm64)" >> "$GITHUB_OUTPUT"
 
       - name: Render manifest
+        # The runner's cargo, with the toolchain rust-toolchain.toml names.
+        env:
+          SHA_X64: ${{ steps.sha.outputs.x64 }}
+          SHA_ARM64: ${{ steps.sha.outputs.arm64 }}
         run: |
           set -euo pipefail
-          mkdir -p out
-          sed \
-            -e "s|{VERSION}|${{ steps.tag.outputs.version }}|g" \
-            -e "s|{SHA256_X64}|${{ steps.sha.outputs.x64 }}|g" \
-            -e "s|{SHA256_ARM64}|${{ steps.sha.outputs.arm64 }}|g" \
-            pkg/scoop/buffr.json.in > out/buffr.json
+          cargo xtask render scoop --out out/buffr.json \
+            --set "SHA256_X64=$SHA_X64" --set "SHA256_ARM64=$SHA_ARM64"
           echo "--- rendered manifest ---"
           cat out/buffr.json
 
@@ -1711,12 +1626,14 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
 
       - name: Push manifest to scoop-bucket
-        # Absolute paths, built here not in `env:` — see the AUR push step
-        # for why a `~` inside an `env:` value never gets expanded. This
-        # job survived the switch to `StrictHostKeyChecking=yes` only
-        # because the runner image appends github.com's keys to
-        # /etc/ssh/ssh_known_hosts, so ssh verified against the global
-        # file while this job's own pin sat unread.
+        # Absolute paths, built here not in `env:`: git runs the command via
+        # `sh -c`, but tilde expansion never applies to the result of a
+        # parameter expansion, and ssh does not expand `~` in a `-o` value,
+        # so a `~` from an `env:` value names a directory literally called
+        # `~` and the pin is never read. This job survived the switch to
+        # `StrictHostKeyChecking=yes` only because the runner image appends
+        # github.com's keys to /etc/ssh/ssh_known_hosts, so ssh verified
+        # against the global file while this job's own pin sat unread.
         run: |
           set -euo pipefail
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/scoop -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
@@ -1759,7 +1676,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: kryptic-sh/actions/ci-verdict@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/ci-verdict@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: >-

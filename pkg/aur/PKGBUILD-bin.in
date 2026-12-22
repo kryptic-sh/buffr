@@ -1,17 +1,20 @@
-# Maintainer: kryptic.sh <hello at kryptic dot sh>
+# Maintainer: {MAINTAINER}
 #
 # Auto-generated. Source: https://github.com/kryptic-sh/buffr
 # Edits made directly to the AUR repo will be overwritten on the next
 # release. To change this PKGBUILD, edit `pkg/aur/PKGBUILD-bin.in` in
-# the upstream repo and let `.github/workflows/aur.yml` republish.
-pkgname=buffr-bin
-_pkgname=buffr
+# the upstream repo and let the `aur-bin` job of `.github/workflows/ci.yml`
+# republish. kryptic-sh/actions' aur-bin fills in the placeholders: the
+# version and checksums from the release, the rest from the `buffr`
+# package's Cargo.toml.
+pkgname={NAME}-bin
+_pkgname={NAME}
 pkgver={VERSION}
 pkgrel=1
-pkgdesc="Vim-inspired browser. Native, GPU-accelerated. Rust + CEF. (binary release)"
+pkgdesc="{DESCRIPTION}"
 arch=('x86_64' 'aarch64')
-url="https://buffr.kryptic.sh/"
-license=('MIT')
+url="{HOMEPAGE}"
+license=({LICENSE})
 provides=("$_pkgname=$pkgver")
 conflicts=("$_pkgname")
 depends=('gtk3' 'nss' 'libxss' 'alsa-lib' 'mesa' 'libxshmfence' 'libxkbcommon' 'libxkbcommon-x11' 'libglvnd')
@@ -52,4 +55,6 @@ package() {
     install -Dm644 "$pkgdir/opt/buffr/buffr.png" \
         "$pkgdir/usr/share/icons/hicolor/512x512/apps/buffr.png"
     rm "$pkgdir/opt/buffr/buffr.desktop" "$pkgdir/opt/buffr/buffr.png"
+    install -Dm644 "$pkgdir/opt/buffr/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

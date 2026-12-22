@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
-description = "Vim-inspired browser. Native, GPU-accelerated. Rust + CEF."
+description = "Browser process of buffr, run and restarted by the buffr supervisor"
 # Browser binary. `buffr` (supervisor) spawns this as its child process.
 publish = false
 

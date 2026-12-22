@@ -5,7 +5,7 @@ on macOS.
 
 ## Prerequisites
 
-- macOS 12 or newer.
+- macOS 13 (Ventura) or newer.
 - Xcode command-line tools:
 
 ```sh

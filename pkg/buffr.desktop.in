@@ -1,7 +1,7 @@
 [Desktop Entry]
-Name=Buffr
+Name={DISPLAY_NAME}
 GenericName=Web Browser
-Comment=Vim-inspired browser. Native, GPU-accelerated. Rust + CEF.
+Comment={DESCRIPTION}
 Exec=buffr %U
 Icon=buffr
 Type=Application

@@ -16,24 +16,24 @@
   are personal; system-wide installs are rare and worth the
   authoring-complexity skip.
 
-  Placeholders (substituted at xtask runtime via str::replace):
+  Placeholders, filled by `package_meta::fill` in xtask (XML-escaped):
+  VERSION, NAME, DESCRIPTION and MAINTAINER_NAME from the `buffr` package's
+  Cargo.toml, and INSTALL_DIR, the folder name under
+  %LOCALAPPDATA%\Programs. Written here without their braces, which would
+  fill them in this comment too.
 
-    {VERSION}       — workspace.package.version
-    {ARCH}          — "x64" (only one supported today)
-    {INSTALL_DIR}   — "buffr"; folder name under %LOCALAPPDATA%\Programs
-    {UPGRADE_GUID}  — fixed GUID baked in below; bumped on major rev only
-                       (also bumped 2026-04-30 when switching from per-machine
-                       to per-user — the new install scope is treated as a
-                       different product line; users with the old per-machine
-                       MSI must uninstall manually before installing this one)
-    {PRODUCT_GUID}  — fixed GUID; product code stays stable across patches
+  UpgradeCode is a fixed GUID baked in below; bumped on major rev only (also
+  bumped 2026-04-30 when switching from per-machine to per-user — the new
+  install scope is treated as a different product line; users with the old
+  per-machine MSI must uninstall manually before installing this one).
+  Product Id="*" gives every build its own product code.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*"
-           Name="buffr"
+           Name="{NAME}"
            Language="1033"
            Version="{VERSION}"
-           Manufacturer="kryptic.sh"
+           Manufacturer="{MAINTAINER_NAME}"
            UpgradeCode="98BD6ED5-06C0-4114-BD77-F6FD6E6D6688">
 
     <!-- InstallScope="perUser" sets ALLUSERS=\"\" and MSIINSTALLPERUSER=1
@@ -45,8 +45,8 @@
     <Package InstallerVersion="500"
              Compressed="yes"
              InstallScope="perUser"
-             Description="buffr - modal browser"
-             Manufacturer="kryptic.sh" />
+             Description="{DESCRIPTION}"
+             Manufacturer="{MAINTAINER_NAME}" />
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of buffr is already installed." />
     <MediaTemplate EmbedCab="yes" />
@@ -119,7 +119,7 @@
       <Component Id="cmpStartShortcut" Guid="*">
         <Shortcut Id="ShortcutStartMenu"
                   Name="buffr"
-                  Description="buffr - modal browser"
+                  Description="{DESCRIPTION}"
                   Target="[#filSupervisorExe]"
                   WorkingDirectory="INSTALLFOLDER" />
         <RemoveFolder Id="rmStartMenu"
@@ -138,7 +138,7 @@
       <Component Id="cmpDesktopShortcut" Guid="*">
         <Shortcut Id="ShortcutDesktop"
                   Name="buffr"
-                  Description="buffr - modal browser"
+                  Description="{DESCRIPTION}"
                   Target="[#filSupervisorExe]"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU"

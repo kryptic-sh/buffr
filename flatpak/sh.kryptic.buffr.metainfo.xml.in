@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AppStream metadata for buffr. GNOME Software, KDE Discover, and the
+  Flathub website read this to render the listing. The schema is loose
+  enough that we keep this minimal; richer fields (releases, content
+  ratings, screenshots) can be filled in once we have stable URLs.
+
+  A template: `cargo xtask package-linux` (variants tarball and all)
+  fills in the placeholders from the `buffr` package's Cargo.toml and
+  writes target/dist/linux/sh.kryptic.buffr.metainfo.xml, which CI's
+  flatpak job places beside the manifest. metadata_license is the license
+  of this file, not of buffr, so it is not a placeholder. The categories
+  come from the desktop entry (pkg/buffr.desktop.in).
+-->
+<component type="desktop-application">
+  <id>sh.kryptic.buffr</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>{LICENSE}</project_license>
+  <name>{DISPLAY_NAME}</name>
+  <summary>{DESCRIPTION}</summary>
+  <description>
+    <p>{LONG_DESCRIPTION}</p>
+  </description>
+  <url type="homepage">{HOMEPAGE}</url>
+  <url type="bugtracker">{ISSUES}</url>
+  <developer_name>{MAINTAINER_NAME}</developer_name>
+  <launchable type="desktop-id">sh.kryptic.buffr.desktop</launchable>
+  <provides>
+    <binary>{NAME}</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

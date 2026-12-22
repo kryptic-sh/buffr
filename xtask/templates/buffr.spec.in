@@ -1,10 +1,10 @@
-Name:           buffr
+Name:           {NAME}
 Version:        {VERSION}
 Release:        1%{?dist}
-Summary:        Vim-inspired browser. Native, GPU-accelerated. Rust + CEF.
+Summary:        {DESCRIPTION}
 
-License:        MIT
-URL:            https://buffr.kryptic.sh/
+License:        {LICENSE}
+URL:            {HOMEPAGE}
 ExclusiveArch:  {ARCH}
 
 # Runtime libraries (Fedora package names, mirroring debian/control).
@@ -24,9 +24,7 @@ Requires:       mesa-libGLES
 %global debug_package %{nil}
 
 %description
-buffr is a modal Vim-flavored web browser. It composites Chromium
-(via CEF) under a custom statusline + tab strip and exposes an
-hjkl-driven modal command surface.
+{LONG_DESCRIPTION}
 
 %prep
 # No-op — the payload tree is staged by xtask before rpmbuild runs.
@@ -83,5 +81,5 @@ exit 0
 %{_datadir}/icons/hicolor/512x512/apps/buffr.png
 
 %changelog
-* Thu Apr 30 2026 kryptic.sh <hello@kryptic.sh> - {VERSION}-1
+* Thu Apr 30 2026 {MAINTAINER} - {VERSION}-1
 - Automated build.

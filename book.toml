@@ -19,7 +19,7 @@
 
 [book]
 title = "buffr"
-description = "Vim-modal browser. Native shell, GPU-accelerated compositing via CEF."
+description = "Vim-inspired, GPU-accelerated web browser built on CEF"
 authors = ["mxaddict <mxaddict@kryptic.sh>"]
 language = "en"
 src = "docs/site"

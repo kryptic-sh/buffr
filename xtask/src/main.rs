@@ -23,6 +23,14 @@
 //!   `candle.exe` + `light.exe` from the WiX 3 toolset are auto-detected;
 //!   absent tools leave the payload + `buffr.wxs` for a Windows runner to
 //!   pick up.
+//! - `render <cask|scoop|desktop> --out <path> [--set KEY=VALUE]...` fills one
+//!   template that CI or the source PKGBUILD needs outside the `package-*`
+//!   commands: the Homebrew cask and Scoop manifest, with the release's
+//!   checksums passed as `--set`, and the desktop entry.
+//!
+//! Every package value (name, version, description, license, homepage,
+//! maintainer, ...) comes from the `buffr` package's Cargo.toml through
+//! `package_meta`; the templates hold placeholders, never the values.
 //!
 //! Run from the workspace root: `cargo xtask fetch-cef`.
 
@@ -37,6 +45,10 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
+
+mod package_meta;
+
+use package_meta::{PackageMeta, Syntax, fill};
 
 const DEFAULT_CDN: &str = "https://cef-builds.spotifycdn.com";
 
@@ -92,8 +104,8 @@ const HELPER_GPU_PLIST_TEMPLATE: &str = include_str!("../templates/helper-gpu.pl
 const HELPER_RENDERER_PLIST_TEMPLATE: &str = include_str!("../templates/helper-renderer.plist");
 const HELPER_PLUGIN_PLIST_TEMPLATE: &str = include_str!("../templates/helper-plugin.plist");
 
-/// Embedded WiX 3 source for the Windows MSI installer. Substituted at
-/// runtime via `str::replace`.
+/// Embedded WiX 3 source for the Windows MSI installer, filled by
+/// [`render_wix`].
 const WIX_TEMPLATE: &str = include_str!("../templates/buffr.wxs");
 
 /// Bundle identifiers + display name used by the macOS bundle templates.
@@ -105,7 +117,6 @@ const WIX_TEMPLATE: &str = include_str!("../templates/buffr.wxs");
 const DISPLAY_NAME: &str = "Buffr";
 const BUNDLE_ID_MAIN: &str = "sh.kryptic.buffr";
 const BUNDLE_ID_HELPER: &str = "sh.kryptic.buffr.helper";
-const COPYRIGHT: &str = "MIT — kryptic.sh";
 
 /// Env var override for the macOS CEF framework directory.
 ///
@@ -168,6 +179,7 @@ fn run() -> Result<()> {
         "package-linux" => package_linux(args.collect()),
         "package-macos-dmg" => package_macos_dmg(args.collect()),
         "package-windows-msi" => package_windows_msi(args.collect()),
+        "render" => render(args.collect()),
         "help" | "--help" | "-h" => {
             print_help();
             Ok(())
@@ -207,6 +219,11 @@ fn print_help() {
     println!("    package-windows-msi [--release]");
     println!("        Stage Windows payload + WiX source under target/dist/windows/.");
     println!("        Builds the .msi if candle/light from the WiX 3 toolset are on PATH.");
+    println!();
+    println!("    render TEMPLATE --out PATH [--set KEY=VALUE]...");
+    println!("        Fill one template from the buffr package's Cargo.toml.");
+    println!("        TEMPLATE: cask | scoop | desktop. --set gives the values Cargo");
+    println!("        does not hold, such as the release's SHA256_* checksums.");
 }
 
 fn fetch_cef(args: Vec<String>) -> Result<()> {
@@ -794,14 +811,15 @@ fn bundle_macos(args: Vec<String>) -> Result<()> {
             .with_context(|| format!("removing existing {}", app_dir.display()))?;
     }
 
-    let version = workspace_version(&workspace)?;
+    let meta = PackageMeta::load(&workspace)?;
     stage_bundle(
         &app_dir,
         &supervisor_bin,
         &buffr_app_bin,
         &helper_bin,
         &framework_dir,
-        version.as_str(),
+        &workspace.join("LICENSE"),
+        &meta,
     )?;
 
     eprintln!();
@@ -863,51 +881,22 @@ fn resolve_framework_dir(workspace: &Path, platform_override: Option<&str>) -> R
     Ok(candidate)
 }
 
-/// Read the workspace package version from the root `Cargo.toml`.
-///
-/// We avoid pulling a TOML parser in just for this: the value lives at
-/// `[workspace.package] version = "..."`, and a tiny line scan is
-/// enough for our needs.
-fn workspace_version(workspace: &Path) -> Result<String> {
-    let manifest = workspace.join("Cargo.toml");
-    let text =
-        fs::read_to_string(&manifest).with_context(|| format!("reading {}", manifest.display()))?;
-    let mut in_workspace_package = false;
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') {
-            in_workspace_package = trimmed == "[workspace.package]";
-            continue;
-        }
-        if in_workspace_package && let Some(rest) = trimmed.strip_prefix("version") {
-            let rest = rest.trim_start();
-            if let Some(rest) = rest.strip_prefix('=') {
-                let rest = rest.trim();
-                let val = rest.trim_matches('"');
-                return Ok(val.to_string());
-            }
-        }
-    }
-    bail!(
-        "could not find workspace.package.version in {}",
-        manifest.display()
-    )
-}
-
 /// Build the bundle layout. See module docs for the tree.
 ///
 /// `supervisor_bin` is the `buffr` watchdog — it becomes `CFBundleExecutable`
 /// (the entry point Launch Services starts). `buffr_app_bin` is the browser
 /// binary and lives as a sibling in `Contents/MacOS/`. The supervisor's
 /// child-resolution logic (`current_exe → parent → "buffr-app"`) finds it
-/// automatically because both live in the same directory.
+/// automatically because both live in the same directory. `license` (the
+/// workspace's LICENSE) ships in `Contents/Resources/`.
 fn stage_bundle(
     app_dir: &Path,
     supervisor_bin: &Path,
     buffr_app_bin: &Path,
     helper_bin: &Path,
     framework_dir: &Path,
-    version: &str,
+    license: &Path,
+    meta: &PackageMeta,
 ) -> Result<()> {
     let contents = app_dir.join("Contents");
     let macos = contents.join("MacOS");
@@ -915,9 +904,10 @@ fn stage_bundle(
     fs::create_dir_all(&macos).with_context(|| format!("creating {}", macos.display()))?;
     fs::create_dir_all(&frameworks)
         .with_context(|| format!("creating {}", frameworks.display()))?;
+    copy_into_dir(license, &contents.join("Resources"))?;
 
     // Main Info.plist + PkgInfo.
-    let main_plist = render_main_plist(version);
+    let main_plist = render_main_plist(meta)?;
     fs::write(contents.join("Info.plist"), main_plist)
         .with_context(|| format!("writing {}/Info.plist", contents.display()))?;
     fs::write(contents.join("PkgInfo"), b"APPL????")
@@ -954,7 +944,7 @@ fn stage_bundle(
         fs::create_dir_all(&helper_macos)
             .with_context(|| format!("creating {}", helper_macos.display()))?;
 
-        let helper_plist = render_helper_plist(flavor, version, &exec_name);
+        let helper_plist = render_helper_plist(flavor, meta, &exec_name)?;
         fs::write(helper_contents.join("Info.plist"), helper_plist)
             .with_context(|| format!("writing {}/Info.plist", helper_contents.display()))?;
         fs::write(helper_contents.join("PkgInfo"), b"APPL????")
@@ -1001,24 +991,30 @@ const HELPER_FLAVORS: &[HelperFlavor] = &[
     },
 ];
 
-fn render_main_plist(version: &str) -> String {
-    MAIN_PLIST_TEMPLATE
-        .replace("{NAME}", DISPLAY_NAME)
-        .replace("{VERSION}", version)
-        .replace("{BUNDLE_ID_MAIN}", BUNDLE_ID_MAIN)
+fn render_main_plist(meta: &PackageMeta) -> Result<String> {
+    let values = meta
+        .values()
+        .with("DISPLAY_NAME", DISPLAY_NAME)
+        .with("BUNDLE_ID_MAIN", BUNDLE_ID_MAIN)
         // CFBundleExecutable is the supervisor; it spawns buffr-app as its child.
-        .replace("{EXECUTABLE}", "buffr")
-        .replace("{COPYRIGHT}", COPYRIGHT)
+        .with("EXECUTABLE", "buffr");
+    fill(MAIN_PLIST_TEMPLATE, Syntax::Xml, &values)
 }
 
-fn render_helper_plist(flavor: &HelperFlavor, version: &str, executable: &str) -> String {
-    flavor
-        .plist_template
-        .replace("{NAME}", &format!("{DISPLAY_NAME} Helper{}", flavor.suffix))
-        .replace("{VERSION}", version)
-        .replace("{BUNDLE_ID_HELPER}", BUNDLE_ID_HELPER)
-        .replace("{EXECUTABLE}", executable)
-        .replace("{COPYRIGHT}", COPYRIGHT)
+fn render_helper_plist(
+    flavor: &HelperFlavor,
+    meta: &PackageMeta,
+    executable: &str,
+) -> Result<String> {
+    let values = meta
+        .values()
+        .with(
+            "DISPLAY_NAME",
+            format!("{DISPLAY_NAME} Helper{}", flavor.suffix),
+        )
+        .with("BUNDLE_ID_HELPER", BUNDLE_ID_HELPER)
+        .with("EXECUTABLE", executable);
+    fill(flavor.plist_template, Syntax::Xml, &values)
 }
 
 /// Copy a single file and set executable mode on Unix hosts.
@@ -1038,18 +1034,26 @@ fn copy_file_executable(src: &Path, dest: &Path) -> Result<()> {
 
 // ----------------------------- package-linux -----------------------------
 
-/// Embedded shared `.desktop` file (canonical source under `pkg/`).
-const DESKTOP_TEMPLATE: &str = include_str!("../../pkg/buffr.desktop");
+/// Embedded `.desktop` template (canonical source under `pkg/`), filled by
+/// [`render_desktop`].
+const DESKTOP_TEMPLATE: &str = include_str!("../../pkg/buffr.desktop.in");
 /// Embedded Debian control file template.
 const DEB_CONTROL_TEMPLATE: &str = include_str!("../templates/deb.control");
 /// Embedded Debian postinst hook.
 const DEB_POSTINST: &str = include_str!("../templates/deb.postinst");
 /// Embedded Debian prerm hook.
 const DEB_PRERM: &str = include_str!("../templates/deb.prerm");
-/// Embedded PKGBUILD template (`{VERSION}` substituted).
+/// Embedded source-build PKGBUILD template.
 const PKGBUILD_TEMPLATE: &str = include_str!("../templates/PKGBUILD.in");
-/// Embedded RPM spec template (`{VERSION}` substituted).
+/// Embedded RPM spec template.
 const RPM_SPEC_TEMPLATE: &str = include_str!("../templates/buffr.spec.in");
+/// Embedded snapcraft.yaml template; the filled file goes beside the tarball.
+const SNAPCRAFT_TEMPLATE: &str = include_str!("../../snap/snapcraft.yaml.in");
+/// Embedded AppStream metainfo template; the filled file goes beside the
+/// tarball, for the Flatpak build.
+const METAINFO_TEMPLATE: &str = include_str!("../../flatpak/sh.kryptic.buffr.metainfo.xml.in");
+/// File name of the filled metainfo, which the Flatpak manifest installs.
+const METAINFO_FILE: &str = "sh.kryptic.buffr.metainfo.xml";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LinuxVariant {
@@ -1104,11 +1108,11 @@ fn package_linux(args: Vec<String>) -> Result<()> {
 
     let workspace = workspace_root()?;
     let profile = if parsed.release { "release" } else { "debug" };
-    let version = workspace_version(&workspace)?;
+    let meta = PackageMeta::load(&workspace)?;
 
     eprintln!(
-        "xtask: package-linux variant={:?} profile={profile} version={version}",
-        parsed.variant
+        "xtask: package-linux variant={:?} profile={profile} version={}",
+        parsed.variant, meta.version
     );
 
     let dist_dir = workspace.join("target/dist/linux");
@@ -1119,28 +1123,28 @@ fn package_linux(args: Vec<String>) -> Result<()> {
     build_binaries(&workspace, parsed.release, None)?;
 
     let target_dir = cargo_target_dir(&workspace, profile, None);
-    let mut payload = collect_runtime_payload(&target_dir)?;
+    let mut payload = collect_runtime_payload(&target_dir, &workspace.join("LICENSE"))?;
     if parsed.release {
         strip_runtime_libs(&mut payload, &target_dir)?;
     }
 
-    // 2. Always (re)write the AUR PKGBUILD with the current version. It
-    //    is cheap and keeps `pkg/aur/PKGBUILD` in lockstep with the
-    //    workspace version even if the user only asked for the .deb.
+    // 2. The source-build PKGBUILD, filled from Cargo.toml like every other
+    //    package, so its version can never go stale.
     if matches!(parsed.variant, LinuxVariant::Aur | LinuxVariant::All) {
-        write_pkgbuild(&workspace, &version)?;
+        write_pkgbuild(&dist_dir, &meta)?;
     }
 
     if matches!(parsed.variant, LinuxVariant::Deb | LinuxVariant::All) {
-        build_deb(&workspace, &dist_dir, &target_dir, &payload, &version)?;
+        build_deb(&workspace, &dist_dir, &target_dir, &payload, &meta)?;
     }
 
     if matches!(parsed.variant, LinuxVariant::Rpm | LinuxVariant::All) {
-        build_rpm(&workspace, &dist_dir, &target_dir, &payload, &version)?;
+        build_rpm(&workspace, &dist_dir, &target_dir, &payload, &meta)?;
     }
 
     if matches!(parsed.variant, LinuxVariant::Tarball | LinuxVariant::All) {
-        build_tarball(&workspace, &dist_dir, &target_dir, &payload, &version)?;
+        build_tarball(&workspace, &dist_dir, &target_dir, &payload, &meta)?;
+        write_sandbox_manifests(&dist_dir, &meta)?;
     }
 
     eprintln!();
@@ -1181,9 +1185,11 @@ struct RuntimePayload {
     jsons: Vec<PathBuf>,
     /// Absolute path to the `locales/` directory.
     locales: PathBuf,
+    /// The workspace's LICENSE, shipped at the top of the runtime tree.
+    license: PathBuf,
 }
 
-fn collect_runtime_payload(target_dir: &Path) -> Result<RuntimePayload> {
+fn collect_runtime_payload(target_dir: &Path, license: &Path) -> Result<RuntimePayload> {
     let buffr = target_dir.join("buffr");
     let buffr_app = target_dir.join("buffr-app");
     let helper = target_dir.join("buffr-helper");
@@ -1212,6 +1218,9 @@ fn collect_runtime_payload(target_dir: &Path) -> Result<RuntimePayload> {
              the locales/ tree.",
             locales.display()
         );
+    }
+    if !license.is_file() {
+        bail!("expected the license text at `{}`", license.display());
     }
 
     let mut paks = Vec::new();
@@ -1266,6 +1275,7 @@ fn collect_runtime_payload(target_dir: &Path) -> Result<RuntimePayload> {
         paks,
         blobs,
         locales,
+        license: license.to_path_buf(),
     })
 }
 
@@ -1306,8 +1316,8 @@ fn strip_runtime_libs(payload: &mut RuntimePayload, target_dir: &Path) -> Result
     Ok(())
 }
 
-/// Stage the runtime payload (binaries + CEF runtime tree) inside
-/// `dest`. Used by the Debian package builder (`/opt/buffr/`).
+/// Stage the runtime payload (binaries + CEF runtime tree + LICENSE) inside
+/// `dest`. Used by the deb, rpm and tarball builders (`/opt/buffr/`).
 ///
 /// Both `buffr` (supervisor, the Linux entrypoint) and `buffr-app`
 /// (browser binary) are installed. `buffr-helper` handles CEF subprocesses.
@@ -1329,10 +1339,17 @@ fn stage_payload(dest: &Path, payload: &RuntimePayload) -> Result<()> {
     for json in &payload.jsons {
         copy_into_dir(json, dest)?;
     }
+    copy_into_dir(&payload.license, dest)?;
     let locales_dest = dest.join("locales");
     let _ = fs::remove_dir_all(&locales_dest);
     copy_dir_recursive(&payload.locales, &locales_dest)?;
     Ok(())
+}
+
+/// The desktop entry every Linux package installs.
+fn render_desktop(meta: &PackageMeta) -> Result<String> {
+    let values = meta.values().with("DISPLAY_NAME", DISPLAY_NAME);
+    fill(DESKTOP_TEMPLATE, Syntax::DesktopEntry, &values)
 }
 
 fn set_executable(path: &Path) -> Result<()> {
@@ -1357,8 +1374,9 @@ fn build_deb(
     dist_dir: &Path,
     target_dir: &Path,
     payload: &RuntimePayload,
-    version: &str,
+    meta: &PackageMeta,
 ) -> Result<()> {
+    let version = &meta.version;
     let debroot = target_dir.join("buffr-deb");
     if debroot.exists() {
         fs::remove_dir_all(&debroot)
@@ -1380,15 +1398,13 @@ fn build_deb(
     // .desktop in usr/share/applications.
     let apps = debroot.join("usr/share/applications");
     fs::create_dir_all(&apps)?;
-    fs::write(apps.join("buffr.desktop"), DESKTOP_TEMPLATE)?;
+    fs::write(apps.join("buffr.desktop"), render_desktop(meta)?)?;
 
     // DEBIAN/{control,postinst,prerm}.
     let debian = debroot.join("DEBIAN");
     fs::create_dir_all(&debian)?;
     let arch = host_deb_arch();
-    let control = DEB_CONTROL_TEMPLATE
-        .replace("{VERSION}", version)
-        .replace("{ARCH}", arch);
+    let control = render_deb_control(meta, arch)?;
     fs::write(debian.join("control"), control)?;
     let postinst = debian.join("postinst");
     fs::write(&postinst, DEB_POSTINST)?;
@@ -1424,6 +1440,47 @@ fn build_deb(
     Ok(())
 }
 
+/// Widest line of a deb's extended description, its leading space included.
+const DEB_DESCRIPTION_WIDTH: usize = 80;
+
+/// The control file: the template, which ends with the `Description:`
+/// synopsis, and then the long description as its extended description.
+fn render_deb_control(meta: &PackageMeta, arch: &str) -> Result<String> {
+    let mut control = fill(
+        DEB_CONTROL_TEMPLATE,
+        Syntax::Plain,
+        &meta.values().with("ARCH", arch),
+    )?;
+    control.push_str(&deb_extended_description(&meta.long_description)?);
+    Ok(control)
+}
+
+/// `text`, one paragraph, as a deb extended description (Debian Policy
+/// 5.6.13): each line starts with a space and words wrap at
+/// [`DEB_DESCRIPTION_WIDTH`]; a word longer than that goes on a line of its
+/// own, which is then over-long. A newline or other control character
+/// fails, as in every other package format.
+fn deb_extended_description(text: &str) -> Result<String> {
+    if let Some(c) = text.chars().find(|c| c.is_control()) {
+        bail!("the long description holds the control character {c:?}; it is one paragraph");
+    }
+    let mut out = String::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let width = line.chars().count() + 1 + word.chars().count();
+        if !line.is_empty() && 1 + width > DEB_DESCRIPTION_WIDTH {
+            out.push_str(&format!(" {line}\n"));
+            line.clear();
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+    }
+    out.push_str(&format!(" {line}\n"));
+    Ok(out)
+}
+
 // ---------------------------- .rpm --------------------------------------
 
 fn build_rpm(
@@ -1431,8 +1488,9 @@ fn build_rpm(
     dist_dir: &Path,
     target_dir: &Path,
     payload: &RuntimePayload,
-    version: &str,
+    meta: &PackageMeta,
 ) -> Result<()> {
+    let version = &meta.version;
     if !which("rpmbuild") {
         eprintln!("xtask: rpmbuild not on PATH; skipping rpm build");
         return Ok(());
@@ -1458,7 +1516,7 @@ fn build_rpm(
 
     // .desktop + icon as plain SOURCES (the spec installs them into
     // /usr/share/applications and /usr/share/icons/.../apps).
-    fs::write(sources.join("buffr.desktop"), DESKTOP_TEMPLATE)?;
+    fs::write(sources.join("buffr.desktop"), render_desktop(meta)?)?;
     let icon_src = workspace.join("pkg/buffr.png");
     if icon_src.exists() {
         fs::copy(&icon_src, sources.join("buffr.png"))?;
@@ -1467,9 +1525,7 @@ fn build_rpm(
     // Render and write the spec. ExclusiveArch must match the build
     // host or rpmbuild aborts with "package x86_64 not in arches".
     let arch = host_rpm_arch();
-    let spec = RPM_SPEC_TEMPLATE
-        .replace("{VERSION}", version)
-        .replace("{ARCH}", arch);
+    let spec = render_rpm_spec(meta, arch)?;
     let spec_path = specs.join("buffr.spec");
     fs::write(&spec_path, spec)?;
 
@@ -1515,6 +1571,14 @@ fn build_rpm(
     Ok(())
 }
 
+fn render_rpm_spec(meta: &PackageMeta, arch: &str) -> Result<String> {
+    fill(
+        RPM_SPEC_TEMPLATE,
+        Syntax::RpmSpec,
+        &meta.values().with("ARCH", arch),
+    )
+}
+
 // ---------------------------- portable tarball -------------------------
 
 /// Plain `.tar.gz` of the runtime tree (binaries + CEF + pak/locales).
@@ -1532,6 +1596,7 @@ fn build_rpm(
 ///   libcef.so
 ///   *.pak / *.dat / *.bin
 ///   locales/...
+///   LICENSE
 ///   buffr.desktop       (XDG desktop entry; AUR/manual installs use it)
 ///   buffr.png           (512x512 icon; same)
 /// ```
@@ -1540,10 +1605,10 @@ fn build_tarball(
     dist_dir: &Path,
     target_dir: &Path,
     payload: &RuntimePayload,
-    version: &str,
+    meta: &PackageMeta,
 ) -> Result<()> {
     let arch = host_rpm_arch();
-    let stage_name = format!("buffr-{version}-{arch}");
+    let stage_name = format!("buffr-{}-{arch}", meta.version);
     let staging = target_dir.join("buffr-tarball").join(&stage_name);
     if staging.exists() {
         fs::remove_dir_all(&staging)
@@ -1554,7 +1619,7 @@ fn build_tarball(
     // Bundle XDG metadata so packagers (-bin AUR, manual installs) can
     // wire `buffr.desktop` + icon without fetching extra sources. The
     // .deb/.rpm builders install these from the workspace directly.
-    fs::write(staging.join("buffr.desktop"), DESKTOP_TEMPLATE)?;
+    fs::write(staging.join("buffr.desktop"), render_desktop(meta)?)?;
     let icon_src = workspace.join("pkg/buffr.png");
     if icon_src.exists() {
         fs::copy(&icon_src, staging.join("buffr.png"))?;
@@ -1587,18 +1652,39 @@ fn build_tarball(
     Ok(())
 }
 
+/// Write the snap and Flatpak manifests beside the tarball they package:
+/// `snapcraft.yaml` (CI's snap job takes it as `snap/snapcraft.yaml`) and the
+/// AppStream metainfo (the Flatpak manifest installs it).
+fn write_sandbox_manifests(dist_dir: &Path, meta: &PackageMeta) -> Result<()> {
+    let values = meta.values().with("DISPLAY_NAME", DISPLAY_NAME);
+    for (template, syntax, file) in [
+        (SNAPCRAFT_TEMPLATE, Syntax::YamlScalar, "snapcraft.yaml"),
+        (METAINFO_TEMPLATE, Syntax::Xml, METAINFO_FILE),
+    ] {
+        let path = dist_dir.join(file);
+        fs::write(&path, fill(template, syntax, &values)?)
+            .with_context(|| format!("writing {}", path.display()))?;
+        eprintln!("xtask: wrote {}", path.display());
+    }
+    Ok(())
+}
+
 // ---------------------------- AUR PKGBUILD ------------------------------
 
-fn write_pkgbuild(workspace: &Path, version: &str) -> Result<()> {
-    let pkgbuild_dir = workspace.join("pkg/aur");
-    fs::create_dir_all(&pkgbuild_dir)
-        .with_context(|| format!("creating {}", pkgbuild_dir.display()))?;
-    let rendered = PKGBUILD_TEMPLATE.replace("{VERSION}", version);
-    let path = pkgbuild_dir.join("PKGBUILD");
-    fs::write(&path, rendered).with_context(|| format!("writing {}", path.display()))?;
+fn render_pkgbuild(meta: &PackageMeta) -> Result<String> {
+    fill(PKGBUILD_TEMPLATE, Syntax::ShellDoubleQuoted, &meta.values())
+}
+
+/// Write the source-build PKGBUILD into `dist_dir`. Nothing publishes it:
+/// the AUR gets `buffr-bin`, from `pkg/aur/PKGBUILD-bin.in`.
+fn write_pkgbuild(dist_dir: &Path, meta: &PackageMeta) -> Result<()> {
+    let path = dist_dir.join("PKGBUILD");
+    fs::write(&path, render_pkgbuild(meta)?)
+        .with_context(|| format!("writing {}", path.display()))?;
     eprintln!(
-        "xtask: PKGBUILD updated at {} (pkgver={version})",
-        path.display()
+        "xtask: PKGBUILD written to {} (pkgver={})",
+        path.display(),
+        meta.version
     );
     Ok(())
 }
@@ -1630,7 +1716,7 @@ fn package_macos_dmg(args: Vec<String>) -> Result<()> {
 
     let workspace = workspace_root()?;
     let profile = if parsed.release { "release" } else { "debug" };
-    let version = workspace_version(&workspace)?;
+    let version = PackageMeta::load(&workspace)?.version;
     let target_dir = workspace.join("target").join(profile);
 
     let app_dir = parsed.app.unwrap_or_else(|| target_dir.join("Buffr.app"));
@@ -1888,11 +1974,9 @@ struct PackageWindowsMsiArgs {
 ///
 /// Pulled out so unit tests can lock the substitution behaviour down
 /// without spinning up the rest of the packaging pipeline.
-fn render_wix(version: &str, install_dir: &str, arch: &str) -> String {
-    WIX_TEMPLATE
-        .replace("{VERSION}", version)
-        .replace("{INSTALL_DIR}", install_dir)
-        .replace("{ARCH}", arch)
+fn render_wix(meta: &PackageMeta, install_dir: &str) -> Result<String> {
+    let values = meta.values().with("INSTALL_DIR", install_dir);
+    fill(WIX_TEMPLATE, Syntax::Wix, &values)
 }
 
 fn package_windows_msi(args: Vec<String>) -> Result<()> {
@@ -1906,7 +1990,8 @@ fn package_windows_msi(args: Vec<String>) -> Result<()> {
 
     let workspace = workspace_root()?;
     let profile = if parsed.release { "release" } else { "debug" };
-    let version = workspace_version(&workspace)?;
+    let meta = PackageMeta::load(&workspace)?;
+    let version = &meta.version;
 
     let dist_dir = workspace.join("target/dist/windows");
     fs::create_dir_all(&dist_dir).with_context(|| format!("creating {}", dist_dir.display()))?;
@@ -1914,7 +1999,7 @@ fn package_windows_msi(args: Vec<String>) -> Result<()> {
     // 1. Always write the WiX source first so it's available for
     //    inspection even on a Linux box without the Windows binaries.
     let arch = host_msi_arch();
-    let wxs = render_wix(&version, "buffr", arch);
+    let wxs = render_wix(&meta, "buffr")?;
     let wxs_path = dist_dir.join("buffr.wxs");
     fs::write(&wxs_path, &wxs).with_context(|| format!("writing {}", wxs_path.display()))?;
     eprintln!("xtask: wrote {}", wxs_path.display());
@@ -2074,6 +2159,8 @@ struct WindowsPayload {
     paks: Vec<PathBuf>,
     blobs: Vec<PathBuf>,
     locales: PathBuf,
+    /// The workspace's LICENSE, installed beside the binaries.
+    license: PathBuf,
 }
 
 /// Search the typical native-Windows + cross-compile output paths for
@@ -2098,7 +2185,7 @@ fn collect_windows_payload(workspace: &Path, profile: &str) -> Result<WindowsPay
             && helper_exe.exists()
             && libcef_dll.exists()
         {
-            return collect_windows_payload_from(dir.as_path());
+            return collect_windows_payload_from(dir.as_path(), &workspace.join("LICENSE"));
         }
     }
 
@@ -2115,7 +2202,7 @@ fn collect_windows_payload(workspace: &Path, profile: &str) -> Result<WindowsPay
     )
 }
 
-fn collect_windows_payload_from(dir: &Path) -> Result<WindowsPayload> {
+fn collect_windows_payload_from(dir: &Path, license: &Path) -> Result<WindowsPayload> {
     let supervisor_exe = dir.join("buffr.exe");
     let buffr_exe = dir.join("buffr-app.exe");
     let helper_exe = dir.join("buffr-helper.exe");
@@ -2130,6 +2217,9 @@ fn collect_windows_payload_from(dir: &Path) -> Result<WindowsPayload> {
     }
     if !locales.exists() {
         bail!("missing `{}` next to buffr.exe", locales.display());
+    }
+    if !license.is_file() {
+        bail!("expected the license text at `{}`", license.display());
     }
 
     let mut dlls = Vec::new();
@@ -2184,13 +2274,15 @@ fn collect_windows_payload_from(dir: &Path) -> Result<WindowsPayload> {
         paks,
         blobs,
         locales,
+        license: license.to_path_buf(),
     })
 }
 
 /// Two-dir staging: buffr.exe (supervisor) + buffr-app.exe + buffr-helper.exe
 /// go to `bin_dest` (the hand-rolled wxs Components reference these explicitly
 /// so the Shortcut Target=`[#filSupervisorExe]` resolves), everything else
-/// goes to `cef_dest` (heat.exe harvests it into a generated ComponentGroup).
+/// goes to `cef_dest` (heat.exe harvests it into a generated ComponentGroup),
+/// LICENSE included.
 fn stage_windows_payload(bin_dest: &Path, cef_dest: &Path, p: &WindowsPayload) -> Result<()> {
     fs::create_dir_all(bin_dest)?;
     copy_into_dir(&p.supervisor_exe, bin_dest)?;
@@ -2211,10 +2303,84 @@ fn stage_windows_payload(bin_dest: &Path, cef_dest: &Path, p: &WindowsPayload) -
     for blob in &p.blobs {
         copy_into_dir(blob, cef_dest)?;
     }
+    copy_into_dir(&p.license, cef_dest)?;
     let locales_dest = cef_dest.join("locales");
     let _ = fs::remove_dir_all(&locales_dest);
     copy_dir_recursive(&p.locales, &locales_dest)?;
     Ok(())
+}
+
+// ----------------------------- render ----------------------------------
+
+/// Embedded Homebrew cask template, rendered by CI's brew-tap job.
+const CASK_TEMPLATE: &str = include_str!("../../pkg/homebrew/buffr.rb.in");
+/// Embedded Scoop manifest template, rendered by CI's scoop-bucket job.
+const SCOOP_TEMPLATE: &str = include_str!("../../pkg/scoop/buffr.json.in");
+
+/// The templates `render` fills: name, template, syntax.
+const RENDER_TEMPLATES: &[(&str, &str, Syntax)] = &[
+    ("cask", CASK_TEMPLATE, Syntax::RubyDoubleQuoted),
+    ("scoop", SCOOP_TEMPLATE, Syntax::JsonString),
+    ("desktop", DESKTOP_TEMPLATE, Syntax::DesktopEntry),
+];
+
+/// `render TEMPLATE --out PATH [--set KEY=VALUE]...`: fill one template
+/// from Cargo.toml, plus the `--set` values Cargo does not hold.
+fn render(args: Vec<String>) -> Result<()> {
+    let mut iter = args.into_iter();
+    let name = iter
+        .next()
+        .context("render needs a template (cask | scoop | desktop)")?;
+    let (_, template, syntax) = RENDER_TEMPLATES
+        .iter()
+        .find(|(n, _, _)| *n == name)
+        .ok_or_else(|| anyhow!("unknown template `{name}` (cask | scoop | desktop)"))?;
+    let mut out = None;
+    let mut sets = Vec::new();
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--out" => out = Some(PathBuf::from(iter.next().context("--out requires a path")?)),
+            "--set" => sets.push(parse_set(
+                &iter.next().context("--set requires KEY=VALUE")?,
+                template,
+            )?),
+            other => bail!("unknown render arg `{other}`"),
+        }
+    }
+    let out = out.context("render needs --out PATH")?;
+
+    let meta = PackageMeta::load(&workspace_root()?)?;
+    let mut values = meta.values().with("DISPLAY_NAME", DISPLAY_NAME);
+    for (key, value) in sets {
+        values = values.with(key, value);
+    }
+    let rendered = fill(template, *syntax, &values)?;
+    if let Some(parent) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+    }
+    fs::write(&out, rendered).with_context(|| format!("writing {}", out.display()))?;
+    eprintln!("xtask: rendered {name} to {}", out.display());
+    Ok(())
+}
+
+/// One `--set KEY=VALUE`: the key must be a placeholder of the template
+/// (so a typo fails), and a `SHA256_*` value must be a SHA-256 in hex.
+fn parse_set(arg: &str, template: &str) -> Result<(String, String)> {
+    let (key, value) = arg
+        .split_once('=')
+        .ok_or_else(|| anyhow!("--set `{arg}` is not KEY=VALUE"))?;
+    if !package_meta::holds_placeholder(template, key) {
+        bail!("--set {key}: the template has no {{{key}}} placeholder");
+    }
+    if key.starts_with("SHA256_")
+        && !(value.len() == 64
+            && value
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+    {
+        bail!("--set {key}: `{value}` is not a SHA-256 (64 lower-case hex digits)");
+    }
+    Ok((key.to_owned(), value.to_owned()))
 }
 
 #[cfg(test)]
@@ -2349,7 +2515,7 @@ mod tests {
 
     #[test]
     fn render_main_plist_substitutes_placeholders() {
-        let s = render_main_plist("1.2.3");
+        let s = render_main_plist(&PackageMeta::sample()).unwrap();
         assert!(s.contains("<string>1.2.3</string>"));
         assert!(s.contains("<string>sh.kryptic.buffr</string>"));
         // CFBundleDisplayName / CFBundleName use the TitleCase display name.
@@ -2357,11 +2523,9 @@ mod tests {
         // CFBundleExecutable is the supervisor binary name (the entrypoint
         // Launch Services starts; it spawns buffr-app as its child).
         assert!(s.contains("<string>buffr</string>"));
-        assert!(!s.contains("{VERSION}"));
-        assert!(!s.contains("{BUNDLE_ID_MAIN}"));
-        assert!(!s.contains("{EXECUTABLE}"));
-        assert!(!s.contains("{NAME}"));
-        assert!(!s.contains("{COPYRIGHT}"));
+        // The macOS floor and the copyright line come from Cargo.toml.
+        assert!(s.contains("<string>13.0</string>"));
+        assert!(s.contains("<string>MIT — mxaddict</string>"));
     }
 
     #[test]
@@ -2370,7 +2534,7 @@ mod tests {
             suffix: "",
             plist_template: HELPER_PLIST_TEMPLATE,
         };
-        let s = render_helper_plist(&base, "1.2.3", "Buffr Helper");
+        let s = render_helper_plist(&base, &PackageMeta::sample(), "Buffr Helper").unwrap();
         assert!(s.contains("<string>sh.kryptic.buffr.helper</string>"));
         assert!(s.contains("<string>Buffr Helper</string>"));
         // Helper plist drops the icon + category.
@@ -2379,8 +2543,8 @@ mod tests {
         // Helper plist must mark itself as a UI element so it never
         // shows up in the Dock alongside the main bundle.
         assert!(s.contains("<key>LSUIElement</key>"));
-        assert!(!s.contains("{VERSION}"));
-        assert!(!s.contains("{BUNDLE_ID_HELPER}"));
+        assert!(s.contains("<string>1.2.3</string>"));
+        assert!(s.contains("<string>13.0</string>"));
     }
 
     #[test]
@@ -2398,7 +2562,7 @@ mod tests {
                 plist_template: template,
             };
             let exec = format!("Buffr Helper{suffix}");
-            let s = render_helper_plist(&flavor, "1.2.3", &exec);
+            let s = render_helper_plist(&flavor, &PackageMeta::sample(), &exec).unwrap();
             let expected_id = format!("sh.kryptic.buffr.helper{want}");
             assert!(
                 s.contains(&format!("<string>{expected_id}</string>")),
@@ -2430,6 +2594,8 @@ mod tests {
         fs::write(&supervisor_bin, b"#!/bin/sh\necho buffr\n").unwrap();
         fs::write(&buffr_app_bin, b"#!/bin/sh\necho buffr-app\n").unwrap();
         fs::write(&helper_bin, b"#!/bin/sh\necho helper\n").unwrap();
+        let license = tmp.path().join("LICENSE");
+        fs::write(&license, b"MIT License\n").unwrap();
 
         let app_dir = tmp.path().join("Buffr.app");
         stage_bundle(
@@ -2438,9 +2604,11 @@ mod tests {
             &buffr_app_bin,
             &helper_bin,
             &fw,
-            "9.9.9",
+            &license,
+            &PackageMeta::sample(),
         )
         .unwrap();
+        assert!(app_dir.join("Contents/Resources/LICENSE").is_file());
 
         assert!(app_dir.join("Contents/Info.plist").exists());
         assert!(app_dir.join("Contents/PkgInfo").exists());
@@ -2485,7 +2653,7 @@ mod tests {
 
         // Main plist contains substituted version.
         let plist = fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
-        assert!(plist.contains("<string>9.9.9</string>"));
+        assert!(plist.contains("<string>1.2.3</string>"));
     }
 
     #[test]
@@ -2503,14 +2671,18 @@ mod tests {
 
     #[test]
     fn rpm_spec_template_has_required_fields() {
-        let rendered = RPM_SPEC_TEMPLATE
-            .replace("{VERSION}", "1.2.3")
-            .replace("{ARCH}", "x86_64");
+        let rendered = render_rpm_spec(&PackageMeta::sample(), "x86_64").unwrap();
         assert!(rendered.contains("Name:           buffr"));
         assert!(rendered.contains("Version:        1.2.3"));
         assert!(rendered.contains("ExclusiveArch:  x86_64"));
-        assert!(!rendered.contains("{VERSION}"));
-        assert!(!rendered.contains("{ARCH}"));
+        assert!(
+            rendered.contains(
+                "Summary:        Vim-inspired, GPU-accelerated web browser built on CEF\n"
+            )
+        );
+        assert!(rendered.contains("URL:            https://www.kryptic.sh/projects/buffr/\n"));
+        assert!(rendered.contains("%description\nbuffr is a modal web browser.\n"));
+        assert!(rendered.contains("mxaddict <mxaddict@kryptic.sh> - 1.2.3-1"));
         // post-install symlinks for all buffr binaries.
         assert!(rendered.contains("ln -sf /opt/buffr/buffr /usr/local/bin/buffr"));
         assert!(rendered.contains("ln -sf /opt/buffr/buffr-app /usr/local/bin/buffr-app"));
@@ -2526,14 +2698,16 @@ mod tests {
 
     #[test]
     fn deb_control_template_substitutes_version() {
-        let rendered = DEB_CONTROL_TEMPLATE
-            .replace("{VERSION}", "1.2.3")
-            .replace("{ARCH}", "amd64");
+        let rendered = render_deb_control(&PackageMeta::sample(), "amd64").unwrap();
         assert!(rendered.contains("Version: 1.2.3"));
         assert!(rendered.contains("Package: buffr"));
         assert!(rendered.contains("Architecture: amd64"));
-        assert!(!rendered.contains("{VERSION}"));
-        assert!(!rendered.contains("{ARCH}"));
+        assert!(rendered.contains("Maintainer: mxaddict <mxaddict@kryptic.sh>\n"));
+        assert!(rendered.ends_with(
+            "Description: Vim-inspired, GPU-accelerated web browser built on CEF\n \
+             buffr is a modal web browser.\n"
+        ));
+        assert!(rendered.contains("Homepage: https://www.kryptic.sh/projects/buffr/\n"));
         // The deb depends list is the contract with apt — surface the
         // exact set so accidental edits show up in CI.
         assert!(rendered.contains("libgtk-3-0"));
@@ -2543,12 +2717,44 @@ mod tests {
     }
 
     #[test]
+    fn deb_extended_description_wraps() {
+        let text = "word ".repeat(40);
+        let out = deb_extended_description(&text).unwrap();
+        let lines: Vec<&str> = out.lines().collect();
+        assert!(lines.len() > 2, "40 words wrap onto several lines:\n{out}");
+        for line in &lines {
+            assert!(line.starts_with(' '), "{line:?}");
+            assert!(line.chars().count() <= DEB_DESCRIPTION_WIDTH, "{line:?}");
+        }
+        // No word is lost or split.
+        let words: Vec<&str> = lines.iter().flat_map(|l| l.split_whitespace()).collect();
+        assert_eq!(words, vec!["word"; 40]);
+        assert!(out.ends_with('\n'));
+
+        // A word wider than the line gets a line of its own.
+        let long = "x".repeat(DEB_DESCRIPTION_WIDTH + 5);
+        let out = deb_extended_description(&format!("a {long} b")).unwrap();
+        assert_eq!(out, format!(" a\n {long}\n b\n"));
+
+        assert!(deb_extended_description("one\ntwo").is_err());
+        assert!(deb_extended_description("tab\there").is_err());
+    }
+
+    #[test]
     fn pkgbuild_template_substitutes_version() {
-        let rendered = PKGBUILD_TEMPLATE.replace("{VERSION}", "0.1.0");
-        assert!(rendered.contains("pkgver=0.1.0"));
-        assert!(rendered.contains("pkgname=buffr"));
+        let rendered = render_pkgbuild(&PackageMeta::sample()).unwrap();
+        assert!(rendered.contains("pkgver=1.2.3\n"));
+        assert!(rendered.contains("pkgname=buffr\n"));
+        assert!(rendered.contains("# Maintainer: mxaddict <mxaddict@kryptic.sh>\n"));
+        assert!(
+            rendered.contains("pkgdesc=\"Vim-inspired, GPU-accelerated web browser built on CEF\"")
+        );
+        assert!(rendered.contains("url=\"https://www.kryptic.sh/projects/buffr/\""));
+        assert!(rendered.contains("license=(\"MIT\")"));
+        assert!(rendered.contains(
+            "source=(\"https://github.com/kryptic-sh/buffr/archive/v${pkgver}.tar.gz\")"
+        ));
         assert!(rendered.contains("sha256sums=('SKIP')"));
-        assert!(!rendered.contains("{VERSION}"));
         // makedepends should pin the toolchain as `rust` + `cargo`.
         assert!(rendered.contains("makedepends=('rust' 'cargo' 'cmake')"));
     }
@@ -2556,12 +2762,131 @@ mod tests {
     #[test]
     fn desktop_template_has_required_keys() {
         // Keep the minimum keys that LXQt / GNOME / KDE all parse.
-        assert!(DESKTOP_TEMPLATE.contains("[Desktop Entry]"));
-        assert!(DESKTOP_TEMPLATE.contains("Name=Buffr"));
-        assert!(DESKTOP_TEMPLATE.contains("Exec=buffr %U"));
-        assert!(DESKTOP_TEMPLATE.contains("Icon=buffr"));
-        assert!(DESKTOP_TEMPLATE.contains("Type=Application"));
-        assert!(DESKTOP_TEMPLATE.contains("Categories=Network;WebBrowser;"));
+        let desktop = render_desktop(&PackageMeta::sample()).unwrap();
+        assert!(desktop.contains("[Desktop Entry]"));
+        assert!(desktop.contains("Name=Buffr\n"));
+        assert!(
+            desktop.contains("Comment=Vim-inspired, GPU-accelerated web browser built on CEF\n")
+        );
+        assert!(desktop.contains("Exec=buffr %U"));
+        assert!(desktop.contains("Icon=buffr"));
+        assert!(desktop.contains("Type=Application"));
+        assert!(desktop.contains("Categories=Network;WebBrowser;"));
+    }
+
+    #[test]
+    fn sandbox_manifests_are_filled() {
+        let tmp = tempdir();
+        write_sandbox_manifests(tmp.path(), &PackageMeta::sample()).unwrap();
+        let snap = fs::read_to_string(tmp.path().join("snapcraft.yaml")).unwrap();
+        // Every value is a JSON string, so no YAML syntax in it can cut it short.
+        for line in [
+            "name: \"buffr\"\n",
+            "version: \"1.2.3\"\n",
+            "summary: \"Vim-inspired, GPU-accelerated web browser built on CEF\"\n",
+            "description: \"buffr is a modal web browser.\"\n",
+            "license: \"MIT\"\n",
+            "contact: \"mxaddict@kryptic.sh\"\n",
+            "issues: \"https://github.com/kryptic-sh/buffr/issues\"\n",
+            "website: \"https://www.kryptic.sh/projects/buffr/\"\n",
+        ] {
+            assert!(
+                snap.contains(line),
+                "snapcraft.yaml lacks {line:?}:\n{snap}"
+            );
+        }
+        let metainfo = fs::read_to_string(tmp.path().join(METAINFO_FILE)).unwrap();
+        for element in [
+            "<project_license>MIT</project_license>",
+            "<name>Buffr</name>",
+            "<summary>Vim-inspired, GPU-accelerated web browser built on CEF</summary>",
+            "<p>buffr is a modal web browser.</p>",
+            "<url type=\"homepage\">https://www.kryptic.sh/projects/buffr/</url>",
+            "<developer_name>mxaddict</developer_name>",
+        ] {
+            assert!(
+                metainfo.contains(element),
+                "metainfo lacks {element}:\n{metainfo}"
+            );
+        }
+    }
+
+    #[test]
+    fn cask_and_scoop_templates_are_filled() {
+        let meta = PackageMeta::sample();
+        let with_sums = |sums: &[(&str, &str)]| {
+            let mut values = meta.values().with("DISPLAY_NAME", DISPLAY_NAME);
+            for (key, value) in sums {
+                values = values.with(*key, *value);
+            }
+            values
+        };
+        let sum: &str = &"a".repeat(64);
+        let cask = fill(
+            CASK_TEMPLATE,
+            Syntax::RubyDoubleQuoted,
+            &with_sums(&[("SHA256_AARCH64_DARWIN", sum)]),
+        )
+        .unwrap();
+        for line in [
+            "cask \"buffr\" do\n",
+            "  version \"1.2.3\"\n",
+            "  desc \"Vim-inspired, GPU-accelerated web browser built on CEF\"\n",
+            "  homepage \"https://www.kryptic.sh/projects/buffr/\"\n",
+            "  depends_on macos: :ventura, arch: :arm64\n",
+            "  app \"Buffr.app\"\n",
+            // The cask's own interpolation is left for Ruby.
+            "/releases/download/v#{version}/buffr-#{version}-arm64.dmg\"\n",
+        ] {
+            assert!(cask.contains(line), "cask lacks {line:?}:\n{cask}");
+        }
+        assert!(cask.contains(&format!("sha256 \"{sum}\"")));
+
+        let scoop = fill(
+            SCOOP_TEMPLATE,
+            Syntax::JsonString,
+            &with_sums(&[("SHA256_X64", sum), ("SHA256_ARM64", sum)]),
+        )
+        .unwrap();
+        let json: serde_json::Value = serde_json::from_str(&scoop).unwrap();
+        assert_eq!(json["version"], "1.2.3");
+        assert_eq!(json["description"], meta.description);
+        assert_eq!(json["homepage"], meta.homepage);
+        assert_eq!(json["license"], "MIT");
+        assert_eq!(
+            json["architecture"]["64bit"]["url"],
+            "https://github.com/kryptic-sh/buffr/releases/download/v1.2.3/buffr-1.2.3-x64.zip"
+        );
+        assert_eq!(json["architecture"]["arm64"]["hash"], sum);
+        assert_eq!(json["checkver"]["github"], meta.repository);
+        // Scoop's own `$version` is left for Scoop.
+        assert_eq!(
+            json["autoupdate"]["architecture"]["64bit"]["url"],
+            "https://github.com/kryptic-sh/buffr/releases/download/v$version/buffr-$version-x64.zip"
+        );
+    }
+
+    #[test]
+    fn render_set_values_are_checked() {
+        let sum = "0".repeat(64);
+        assert_eq!(
+            parse_set(&format!("SHA256_X64={sum}"), SCOOP_TEMPLATE).unwrap(),
+            ("SHA256_X64".to_owned(), sum.clone())
+        );
+        // A key the template has no placeholder for is a typo.
+        assert!(parse_set(&format!("SHA256_X86={sum}"), SCOOP_TEMPLATE).is_err());
+        // A checksum must be one.
+        assert!(parse_set("SHA256_X64=deadbeef", SCOOP_TEMPLATE).is_err());
+        assert!(parse_set(&format!("SHA256_X64={}", "A".repeat(64)), SCOOP_TEMPLATE).is_err());
+        assert!(parse_set("SHA256_X64", SCOOP_TEMPLATE).is_err());
+        // A value Cargo already holds cannot be overridden.
+        let values = PackageMeta::sample()
+            .values()
+            .with("DISPLAY_NAME", DISPLAY_NAME)
+            .with("VERSION", "9.9.9")
+            .with("SHA256_X64", sum.as_str())
+            .with("SHA256_ARM64", sum.as_str());
+        assert!(fill(SCOOP_TEMPLATE, Syntax::JsonString, &values).is_err());
     }
 
     #[test]
@@ -2589,8 +2914,10 @@ mod tests {
         fs::write(target.join("icudtl.dat"), b"dat").unwrap();
         fs::write(target.join("v8_context_snapshot.bin"), b"bin").unwrap();
         fs::write(target.join("locales/en-US.pak"), b"locale").unwrap();
+        let license = tmp.path().join("LICENSE");
+        fs::write(&license, b"MIT License\n").unwrap();
 
-        let payload = collect_runtime_payload(&target).unwrap();
+        let payload = collect_runtime_payload(&target, &license).unwrap();
         assert_eq!(payload.paks.len(), 2);
         assert_eq!(payload.blobs.len(), 2);
         assert_eq!(payload.runtime_libs.len(), 4);
@@ -2612,6 +2939,7 @@ mod tests {
         assert!(dest.join("icudtl.dat").exists());
         assert!(dest.join("v8_context_snapshot.bin").exists());
         assert!(dest.join("locales/en-US.pak").exists());
+        assert!(dest.join("LICENSE").is_file());
     }
 
     /// Uses this test binary as a stand-in `libcef.so`. binutils' objcopy
@@ -2649,6 +2977,7 @@ mod tests {
             blobs: Vec::new(),
             jsons: Vec::new(),
             locales: target.join("locales"),
+            license: target.join("LICENSE"),
         };
         // Section headers via binutils' readelf (a byte search would also
         // match this function's own ".debug_info" literal in .rodata).
@@ -2692,19 +3021,20 @@ mod tests {
         fs::write(target.join("buffr-helper"), b"#!/bin/sh\n").unwrap();
         // No libcef.so on purpose.
 
-        let err = collect_runtime_payload(&target).unwrap_err();
+        let err = collect_runtime_payload(&target, &tmp.path().join("LICENSE")).unwrap_err();
         let msg = format!("{err}");
         assert!(msg.contains("libcef.so"), "msg = {msg}");
     }
 
     #[test]
     fn render_wix_substitutes_placeholders() {
-        let s = render_wix("0.1.2", "buffr", "x64");
-        assert!(s.contains("Version=\"0.1.2\""));
+        let s = render_wix(&PackageMeta::sample(), "buffr").unwrap();
+        assert!(s.contains("Version=\"1.2.3\""));
         assert!(s.contains("Name=\"buffr\""));
-        assert!(!s.contains("{VERSION}"));
-        assert!(!s.contains("{INSTALL_DIR}"));
-        assert!(!s.contains("{ARCH}"));
+        assert!(s.contains("Manufacturer=\"mxaddict\""));
+        assert!(
+            s.contains("Description=\"Vim-inspired, GPU-accelerated web browser built on CEF\"")
+        );
     }
 
     #[test]
@@ -2782,8 +3112,10 @@ mod tests {
         fs::write(target.join("resources.pak"), b"pak").unwrap();
         fs::write(target.join("v8_context_snapshot.bin"), b"bin").unwrap();
         fs::write(target.join("locales/en-US.pak"), b"locale").unwrap();
+        let license = tmp.path().join("LICENSE");
+        fs::write(&license, b"MIT License\n").unwrap();
 
-        let payload = collect_windows_payload_from(&target).unwrap();
+        let payload = collect_windows_payload_from(&target, &license).unwrap();
         assert_eq!(payload.dlls.len(), 2, "libcef.dll + chrome_elf.dll");
         assert_eq!(payload.jsons.len(), 1);
         assert_eq!(payload.paks.len(), 1);
@@ -2808,6 +3140,7 @@ mod tests {
         assert!(cef_dest.join("resources.pak").exists());
         assert!(cef_dest.join("v8_context_snapshot.bin").exists());
         assert!(cef_dest.join("locales/en-US.pak").exists());
+        assert!(cef_dest.join("LICENSE").is_file());
     }
 
     #[test]

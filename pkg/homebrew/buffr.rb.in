@@ -1,15 +1,15 @@
-cask "buffr" do
+cask "{NAME}" do
   version "{VERSION}"
   sha256 "{SHA256_AARCH64_DARWIN}"
 
-  url "https://github.com/kryptic-sh/buffr/releases/download/v#{version}/buffr-#{version}-arm64.dmg"
-  name "buffr"
-  desc "Vim-flavored web browser built on CEF"
-  homepage "https://kryptic.sh"
+  url "{REPOSITORY}/releases/download/v#{version}/buffr-#{version}-arm64.dmg"
+  name "{NAME}"
+  desc "{DESCRIPTION}"
+  homepage "{HOMEPAGE}"
 
-  depends_on macos: :ventura, arch: :arm64
+  depends_on macos: :{MACOS_CODENAME}, arch: :arm64
 
-  app "Buffr.app"
+  app "{DISPLAY_NAME}.app"
 
   zap trash: [
     "~/.cache/buffr",

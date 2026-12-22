@@ -10,6 +10,28 @@ and this project adheres to
 
 ### Changed
 
+- **Every package describes buffr the same way, from Cargo.toml.** The deb, rpm,
+  AUR `buffr-bin`, Homebrew cask, Scoop manifest, snap, Flatpak (AppStream
+  metainfo), MSI and desktop entry now all say "Vim-inspired, GPU-accelerated
+  web browser built on CEF" (each carried its own text) and link
+  `https://www.kryptic.sh/projects/buffr/` as the homepage (they linked
+  `buffr.kryptic.sh`, `kryptic.sh` or the GitHub repository, by channel). The
+  long description of the deb, rpm, snap and metainfo is one shared paragraph.
+- The AUR package's description is that text plus " (binary release)", and
+  prerelease tags (`v1.2.3-rc1`) no longer publish to the AUR, which cannot hold
+  a hyphen in a version.
+- **The maintainer is `mxaddict <mxaddict@kryptic.sh>`** in the AUR package (was
+  `kryptic.sh <hello at kryptic dot sh>`), the deb and rpm, the MSI's publisher
+  and the AppStream developer (were `kryptic.sh`), the snap's contact (was
+  `hello@kryptic.sh`) and the macOS bundles' copyright line. The AUR
+  repository's own `LICENSE` (0BSD, for the package sources) names the same
+  copyright holder.
+- `buffr -h` shows the package description; `buffr --help` still explains the
+  crash-restart supervisor.
+- The source-build PKGBUILD is written to `target/dist/linux/PKGBUILD` by
+  `cargo xtask package-linux`, with the release's version. The copy committed in
+  `pkg/aur/PKGBUILD` is gone: it was not published and had fallen behind at
+  0.14.6.
 - Updated the `hjkl-*` crates (`hjkl-engine`, `hjkl-buffer`, `hjkl-vim`,
   `hjkl-clipboard`, `hjkl-config`, `hjkl-splash` and `hjkl-bonsai`) from 0.41 to
   0.46.0 together, which brings hjkl's vim-compatibility fixes (operators,
@@ -29,6 +51,14 @@ and this project adheres to
 - **The Homebrew cask's `depends_on macos:` uses `:ventura`** instead of the
   `">= :ventura"` string form, which Homebrew 7 deprecates and warns about
   whenever the tap loads.
+- **`Buffr.app` and its helper bundles require macOS 13 (Ventura).** Their
+  `LSMinimumSystemVersion` said 12.0, but CEF 156 (Chromium 151 and later) needs
+  macOS 13, which the Homebrew cask already required. macOS 12 now refuses to
+  open it.
+- **Every package ships buffr's license text.** `LICENSE` is in the tarball, the
+  deb and rpm (`/opt/buffr/LICENSE`), the AUR packages
+  (`/usr/share/licenses/<package>/LICENSE`), `Buffr.app`
+  (`Contents/Resources/LICENSE`), the MSI and the Windows zip; none had it.
 
 ### Security
 
