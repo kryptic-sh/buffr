@@ -372,6 +372,12 @@ methods instead of cutting a range. The natural groups:
   (`bec1f30`) and need a real rebase, not a cherry-pick.
   `archive/wl-subsurface-poc` is the subsurface work the removed native
   compositing trio referred to.
+- **`xtask`'s test helper `tempdir()` can hand two tests the same directory.**
+  It names it by process id and clock nanoseconds, so two tests of one process
+  that start within the same clock tick share it, and the first to finish
+  deletes the other's files. nextest, which CI runs, gives each test its own
+  process, so only `cargo test` is exposed. Not seen yet, found by reading. A
+  per-process counter in the name would fix it.
 - **A CEF upgrade that "never loads a page" may be hanging in init, not the
   GPU.** The 151 bump was reverted after GPU/Wayland switch experiments that
   changed nothing. On 152 the same symptom turned out to be Chromium's Linux
