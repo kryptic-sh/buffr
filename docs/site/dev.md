@@ -70,6 +70,7 @@ buffr/
 │   ├── buffr-modal/        # vim page-mode FSM + keymap trie
 │   ├── buffr-ui/           # chrome: statusline, tab strip, input bar
 │   ├── buffr-config/       # config loading (TOML) + hot reload
+│   ├── buffr-cli/          # the browser's arguments, shared with buffr
 │   ├── buffr-store/        # shared SQLite open/tune + migration runner
 │   ├── buffr-history/      # history store
 │   ├── buffr-bookmarks/    # bookmark store + Netscape import

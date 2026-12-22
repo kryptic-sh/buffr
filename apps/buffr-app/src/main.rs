@@ -202,13 +202,13 @@ mod single_instance;
 mod windowing;
 use crate::cef_translate::*;
 use crate::chrome_paint::*;
-use crate::cli::Cli;
 use crate::context_menu::*;
 use crate::paint_policy::*;
 use crate::windowing::{
     ApplicationHandler, EventLoop, EventLoopProxy, Modifiers, Surface, SurfaceId,
     Window as Toplevel, WindowEvent,
 };
+use buffr_cli::Cli;
 use buffr_engine::MouseButton as NeutralMouseButton;
 use clap::Parser;
 use tempfile::TempDir;
@@ -6025,7 +6025,6 @@ impl AppState {
 mod tests {
     use super::*;
     use buffr_ui::TAB_STRIP_HEIGHT;
-    use clap::CommandFactory;
 
     // ---- omnibar pre-fill (bug: new-tab omnibar showed about:blank) ----
 
@@ -6146,41 +6145,6 @@ mod tests {
         // guard against accidentally lowering IMMEDIATE_OCCLUDE_THRESHOLD_US
         // below 5x SLOW_PRESENT_THRESHOLD_US.
         assert!(IMMEDIATE_OCCLUDE_THRESHOLD_US >= SLOW_PRESENT_THRESHOLD_US * 5);
-    }
-
-    #[test]
-    fn cli_help_renders() {
-        Cli::command().debug_assert();
-    }
-
-    #[test]
-    fn version_flag_returns_pkg_version() {
-        let cmd = Cli::command();
-        let version = cmd.render_version();
-        assert!(
-            version.contains(env!("CARGO_PKG_VERSION")),
-            "render_version output {version:?} missing CARGO_PKG_VERSION"
-        );
-    }
-
-    #[test]
-    fn long_help_contains_ascii_art() {
-        let mut cmd = Cli::command();
-        let help = cmd.render_long_help().to_string();
-        assert!(
-            help.contains(include_str!("art.txt")),
-            "long_help missing embedded art.txt block; got:\n{help}"
-        );
-    }
-
-    #[test]
-    fn long_help_contains_pkg_version() {
-        let mut cmd = Cli::command();
-        let help = cmd.render_long_help().to_string();
-        assert!(
-            help.contains(env!("CARGO_PKG_VERSION")),
-            "long_help missing CARGO_PKG_VERSION; got:\n{help}"
-        );
     }
 
     #[test]

@@ -10,6 +10,10 @@ cask "{NAME}" do
   depends_on macos: :{MACOS_CODENAME}, arch: :arm64
 
   app "{DISPLAY_NAME}.app"
+  manpage "#{appdir}/{DISPLAY_NAME}.app/Contents/Resources/man/buffr.1"
+  bash_completion "#{appdir}/{DISPLAY_NAME}.app/Contents/Resources/completions/buffr.bash"
+  zsh_completion "#{appdir}/{DISPLAY_NAME}.app/Contents/Resources/completions/_buffr"
+  fish_completion "#{appdir}/{DISPLAY_NAME}.app/Contents/Resources/completions/buffr.fish"
 
   zap trash: [
     "~/.cache/buffr",

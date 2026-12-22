@@ -1,0 +1,15 @@
+[package]
+name = "buffr-cli"
+description = "The browser's command line, shared by buffr-app and the buffr supervisor."
+# The workspace's: `buffr-app --version` and its banner print this crate's.
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+clap.workspace = true

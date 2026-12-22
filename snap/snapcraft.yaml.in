@@ -72,6 +72,8 @@ lint:
 apps:
   buffr:
     command: usr/share/buffr/buffr
+    # snapd offers bash completion only, and installs no man pages.
+    completer: usr/share/buffr/completions/buffr.bash
     # .desktop / common-id wiring lands in a follow-up once we apply
     # for Snap Store registration. Until then this snap installs via
     # `snap install --dangerous --classic ./buffr.snap` and is

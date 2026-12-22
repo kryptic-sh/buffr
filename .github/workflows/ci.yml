@@ -94,7 +94,7 @@ jobs:
           RUSTUP_TOOLCHAIN: stable
 
       - id: checks
-        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        uses: kryptic-sh/actions/rust-checks@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
         with:
           toolchain: stable
           fmt: 'true'
@@ -223,7 +223,7 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+      - uses: kryptic-sh/actions/rust-setup@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
         with:
           toolchain: stable
           components: clippy
@@ -281,7 +281,7 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+      - uses: kryptic-sh/actions/rust-setup@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
         with:
           toolchain: stable
           components: clippy
@@ -499,6 +499,9 @@ jobs:
           test -f "target/debug/Buffr.app/Contents/Frameworks/Buffr Helper.app/Contents/MacOS/Buffr Helper"
           xmllint --noout target/debug/Buffr.app/Contents/Info.plist
           xmllint --noout "target/debug/Buffr.app/Contents/Frameworks/Buffr Helper.app/Contents/Info.plist"
+          for file in man/buffr.1 completions/buffr.bash completions/_buffr completions/buffr.fish; do
+            test -s "target/debug/Buffr.app/Contents/Resources/$file"
+          done
 
   linux-package:
     # Cross-build the .deb / .rpm / tarball / source PKGBUILD on a Linux
@@ -584,6 +587,11 @@ jobs:
           fi
           dpkg-deb -I "${debs[0]}"
           dpkg-deb -c "${debs[0]}" | head -30
+          dpkg-deb -c "${debs[0]}" > deb-contents.txt
+          for path in man/man1/buffr.1.gz bash-completion/completions/buffr \
+            zsh/vendor-completions/_buffr fish/vendor_completions.d/buffr.fish; do
+            grep "/usr/share/$path\$" deb-contents.txt
+          done
           echo "deb OK: ${debs[0]}"
 
       - name: validate .rpm metadata
@@ -597,6 +605,11 @@ jobs:
           fi
           rpm -qpi "${rpms[0]}"
           rpm -qpl "${rpms[0]}" | head -30
+          rpm -qpl "${rpms[0]}" > rpm-contents.txt
+          for path in man/man1/buffr.1 bash-completion/completions/buffr \
+            zsh/site-functions/_buffr fish/vendor_completions.d/buffr.fish; do
+            grep "/usr/share/$path\$" rpm-contents.txt
+          done
           echo "rpm OK: ${rpms[0]}"
 
       - name: validate tarball
@@ -613,6 +626,9 @@ jobs:
           tar tzf "${tarballs[0]}" | grep -q '/buffr-app$'
           tar tzf "${tarballs[0]}" | grep -q '/libcef.so$'
           tar tzf "${tarballs[0]}" | grep -q '/LICENSE$'
+          for file in man/buffr.1 completions/buffr.bash completions/_buffr completions/buffr.fish; do
+            tar tzf "${tarballs[0]}" | grep -q "/$file\$"
+          done
           echo "tarball OK: ${tarballs[0]}"
 
       - name: smoke test extracted tarball
@@ -630,6 +646,12 @@ jobs:
           echo "smoke dir: $bin_dir"
           "$bin_dir/buffr" --version
           "$bin_dir/buffr" --help > /dev/null
+          for shell in bash zsh fish powershell; do
+            out=$("$bin_dir/buffr" --completions "$shell")
+            test -n "$out"
+          done
+          page=$("$bin_dir/buffr" --man)
+          grep -q '^\.TH buffr 1 ' <<<"$page"
           LD_LIBRARY_PATH="$bin_dir" "$bin_dir/buffr-app" --version
           LD_LIBRARY_PATH="$bin_dir" "$bin_dir/buffr-app" --help > /dev/null
           # buffr-helper has no clap. Bare invocation calls load_cef_library
@@ -763,6 +785,15 @@ jobs:
           test -n "$app" || { echo "::error::Buffr.app not in DMG"; exit 1; }
           "$app/Contents/MacOS/buffr" --version
           "$app/Contents/MacOS/buffr" --help > /dev/null
+          for shell in bash zsh fish powershell; do
+            out=$("$app/Contents/MacOS/buffr" --completions "$shell")
+            test -n "$out"
+          done
+          page=$("$app/Contents/MacOS/buffr" --man)
+          grep -q '^\.TH buffr 1 ' <<<"$page"
+          for file in man/buffr.1 completions/buffr.bash completions/_buffr completions/buffr.fish; do
+            test -s "$app/Contents/Resources/$file"
+          done
           "$app/Contents/MacOS/buffr-app" --version
           "$app/Contents/MacOS/buffr-app" --help > /dev/null
           # buffr-helper has no clap. Bare invocation runs the CEF subprocess
@@ -926,6 +957,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Error "buffr --version failed ($LASTEXITCODE)"; exit 1 }
           & "$smokeDir\buffr.exe" --help | Out-Null
           if ($LASTEXITCODE -ne 0) { Write-Error "buffr --help failed ($LASTEXITCODE)"; exit 1 }
+          # The form the README and the Scoop note give, which pipes stdout.
+          $script = & "$smokeDir\buffr.exe" --completions powershell | Out-String
+          if ($script -notmatch 'Register-ArgumentCompleter') { Write-Error "--completions powershell returned no completer"; exit 1 }
+          Invoke-Expression $script
+          $page = & "$smokeDir\buffr.exe" --man | Out-String
+          if ($page -notmatch '\.TH buffr 1 ') { Write-Error "--man returned no buffr(1) page"; exit 1 }
           & "$smokeDir\buffr-app.exe" --version
           if ($LASTEXITCODE -ne 0) { Write-Error "buffr-app --version failed ($LASTEXITCODE)"; exit 1 }
           & "$smokeDir\buffr-app.exe" --help | Out-Null
@@ -1300,7 +1337,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: kryptic-sh/actions/aur-bin@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+      - uses: kryptic-sh/actions/aur-bin@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
         with:
           ssh-key: ${{ secrets.AUR_SSH_KEY }}
           asset: '{NAME}-{VERSION}-{ARCH}.tar.gz'
@@ -1511,7 +1548,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: kryptic-sh/actions/ci-verdict@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+      - uses: kryptic-sh/actions/ci-verdict@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: >-

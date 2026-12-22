@@ -15,6 +15,7 @@
     },
     "bin": "buffr.exe",
     "shortcuts": [["buffr.exe", "buffr"]],
+    "notes": "Enable PowerShell completions: add 'buffr --completions powershell | Out-String | Invoke-Expression' to your $PROFILE.",
     "checkver": {
         "github": "{REPOSITORY}"
     },

@@ -81,9 +81,9 @@ cache stays the source of truth for "what GitHub last reported".
   (repo shape, non-zero interval).
 - `apps/buffr-app/src/main.rs` — `--check-for-updates` / `--update-status` CLI
   short-circuits. Statusline `* upd` indicator wired to the cache read. (The
-  `buffr` supervisor takes only `--heartbeat-timeout` / `--heartbeat-disable`
-  and forwards everything else to `buffr-app`, so typing
-  `buffr --check-for-updates` still works.)
+  `buffr` supervisor takes only `--heartbeat-timeout`, `--heartbeat-disable`,
+  `--completions`, `--man`, and `--help`/`--version`, and forwards everything
+  else to `buffr-app`, so typing `buffr --check-for-updates` still works.)
 
 The trait `HttpClient` exists so unit tests can drive the state machine without
 touching the real network. The real network path uses `ureq` 3.x

@@ -247,6 +247,11 @@ has observed.
 Not bugs to fix — decisions with a stated rationale. Listed so they are not
 rediscovered as findings.
 
+- **The Flatpak, MSI and DMG install no completions or man page.** A Flatpak
+  exports neither to the host, and its `buffr` is `buffr-app`, which has no
+  `--completions`; Windows has no man pages and the MSI adds nothing to `PATH`;
+  a DMG is dragged into place. The snap registers bash completion only, which is
+  what snapd offers.
 - **The console-IPC nonce is not a boundary against the top frame.** The
   injected script runs in the page and injection happens at `on_load_end`, so a
   page that hooks `console.log` first can read the nonce and forge for itself.
@@ -276,6 +281,10 @@ rediscovered as findings.
 
 ## 4. Release follow-ups
 
+- **Completions and man page, not yet seen installed.** On the next tag, check
+  `man buffr` and `buffr <Tab>` from the AUR package, the cask (`brew style` has
+  not read the new stanzas) and the classic snap, where `completer:` has never
+  been tried.
 - **The `known_hosts` pin was exercised and held on `v0.14.11`** (2026-08-13):
   the brew-tap and scoop-bucket publish jobs ran against the per-job pins and
   both succeeded. The AUR publish also landed `0.14.11-1` — the ssh fix that the
@@ -337,6 +346,25 @@ methods instead of cutting a range. The natural groups:
 
 ## 6. Found while cleaning up, not actioned
 
+- **The `fuzz`, `crates/buffr-webkit` and `apps/buffr-poc` lockfiles are
+  stale.** `cargo metadata --locked` refuses all of them, and none contains
+  `buffr-cli` or an app crate. `fuzz.yml` runs `cargo fuzz run` without
+  `--locked` and CI builds neither of the other two, so nothing turns red.
+  Refreshing takes a networked `cargo metadata --manifest-path <its Cargo.toml>`
+  for each and committing the result; `buffr-poc` also needs a `wayr` checkout
+  beside this repo (its path dependency). That moves more than the workspace's
+  own versions (an offline try on `fuzz` added `aws-lc-rs`), so check it with a
+  fuzz run, and the other two with builds on a machine that has WPE WebKit.
+- **The Homebrew cask puts no `buffr` on `PATH`.** It installs the man page and
+  completions for the command, but `pkg/homebrew/buffr.rb.in` has no `binary`
+  stanza. A bare one is likely not enough: `resolve_child_bin` in
+  `apps/buffr/src/main.rs` looks for `buffr-app` beside `current_exe()`, which
+  on macOS may name the symlink rather than its target (not tried). Needs the
+  owner's call, then a wrapper or a canonicalized path.
+- **The browser flags' help texts carry development notes** ("Phase 3",
+  "Smoke-test flag for ... find-in-page", "Debug aid until UI lands") in
+  `crates/buffr-cli/src/lib.rs`. `buffr --man` and the completions now show them
+  to users.
 - **`--private` profile directories are never reaped.** Each
   `buffr-app --private` launch creates `$TMPDIR/buffr-private-<pid>-<rand>/` and
   leaves it behind on exit; 49 had accumulated from three e2e suite runs alone.
@@ -376,11 +404,6 @@ methods instead of cutting a range. The natural groups:
   `buffr-app` under `gdb` (`ptrace_scope=1` blocks attaching). The log line
   "'--ozone-platform=wayland' is not compatible with Vulkan" is benign: working
   148 builds print it too.
-- **The supervisor's `--help` is out of date.** The doc comment on `Cli` in
-  `apps/buffr/src/main.rs` is what `buffr --help` prints. It says "Linux and
-  macOS in this release", though the `windows` module supervises too, and
-  `--heartbeat-disable` speaks of the UDS heartbeat, which on Windows is a named
-  pipe.
 - **`apps/buffr-poc` and `crates/buffr-webkit` name another homepage.** Both set
   `homepage = "https://kryptic.sh"`; the workspace's is the project page. They
   are outside the workspace, so they cannot inherit it, and neither is packaged.
@@ -726,9 +749,6 @@ unreachable "space" arms, the fuzz no-op loop and cef_minimal_url are all gone.
   `update_indicator`, `find_query`, `hint_state`, `engine_hint`, `count_buffer`,
   `zoom` repeat the same build-string → width → `right_pen -= w` → draw → `-= 8`
   block. Extract `right_cell(...)`.
-- **`cargo build -p buffr -p buffr-app -p buffr-helper` block** (xtask:664-682
-  vs 1044-1059) — copy-pasted; extract
-  `build_binaries(workspace, release, target)`.
 
 ### YAGNI / over-abstraction
 

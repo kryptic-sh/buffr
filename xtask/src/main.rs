@@ -766,25 +766,25 @@ fn copy_dir_recursive(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// `cargo build -p buffr -p buffr-app -p buffr-helper` with the
-/// requested profile/target, failing loudly on a nonzero status.
-///
-/// Shared by `bundle-macos` and `package-linux` (they both need the
-/// three binaries staged before bundling).
-fn build_binaries(workspace: &Path, release: bool, target: Option<&str>) -> Result<()> {
+/// The packages `bundle-macos` and `package-linux` ship: the supervisor, the
+/// browser and the CEF helper.
+const APP_PACKAGES: &[&str] = &["buffr", "buffr-app", "buffr-helper"];
+
+/// `cargo build` of `packages` with the requested profile/target, failing
+/// loudly on a nonzero status.
+fn build_binaries(
+    workspace: &Path,
+    packages: &[&str],
+    release: bool,
+    target: Option<&str>,
+) -> Result<()> {
     let profile = if release { "release" } else { "debug" };
-    eprintln!(
-        "xtask: building buffr (supervisor) + buffr-app (browser) + buffr-helper ({profile})"
-    );
+    eprintln!("xtask: building {} ({profile})", packages.join(" + "));
     let mut cmd = Command::new(env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
-    cmd.current_dir(workspace)
-        .arg("build")
-        .arg("-p")
-        .arg("buffr")
-        .arg("-p")
-        .arg("buffr-app")
-        .arg("-p")
-        .arg("buffr-helper");
+    cmd.current_dir(workspace).arg("build");
+    for package in packages {
+        cmd.arg("-p").arg(package);
+    }
     if release {
         cmd.arg("--release");
     }
@@ -805,6 +805,45 @@ fn cargo_target_dir(workspace: &Path, profile: &str, target: Option<&str>) -> Pa
         Some(t) => workspace.join("target").join(t).join(profile),
         None => workspace.join("target").join(profile),
     }
+}
+
+// -------------------------- completions + man page -----------------------
+
+/// The completion scripts and man page the packages install: each one's path
+/// under the docs directory, and the `buffr` arguments that print it.
+const DOC_FILES: &[(&str, &[&str])] = &[
+    ("completions/buffr.bash", &["--completions", "bash"]),
+    ("completions/_buffr", &["--completions", "zsh"]),
+    ("completions/buffr.fish", &["--completions", "fish"]),
+    ("man/buffr.1", &["--man"]),
+];
+
+/// Write [`DOC_FILES`] under `dest`, as printed by `buffr`, which must run on
+/// this host. A failed run and an empty output are errors.
+fn write_docs(buffr: &Path, dest: &Path) -> Result<()> {
+    for (file, args) in DOC_FILES {
+        let output = Command::new(buffr)
+            .args(*args)
+            .output()
+            .with_context(|| format!("spawning {}", buffr.display()))?;
+        if !output.status.success() || output.stdout.is_empty() {
+            bail!(
+                "`{} {}` printed {} bytes and exited {:?}: {}",
+                buffr.display(),
+                args.join(" "),
+                output.stdout.len(),
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
+        let path = dest.join(file);
+        let dir = path
+            .parent()
+            .ok_or_else(|| anyhow!("`{}` has no parent", path.display()))?;
+        fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        fs::write(&path, &output.stdout).with_context(|| format!("writing {}", path.display()))?;
+    }
+    Ok(())
 }
 
 // ----------------------------- bundle-macos ------------------------------
@@ -839,7 +878,12 @@ fn bundle_macos(args: Vec<String>) -> Result<()> {
     let profile = if parsed.release { "release" } else { "debug" };
 
     // 1. Build the binaries.
-    build_binaries(&workspace, parsed.release, parsed.target.as_deref())?;
+    build_binaries(
+        &workspace,
+        APP_PACKAGES,
+        parsed.release,
+        parsed.target.as_deref(),
+    )?;
 
     // Resolve cargo's per-target output dir.
     let target_dir = cargo_target_dir(&workspace, profile, parsed.target.as_deref());
@@ -877,6 +921,18 @@ fn bundle_macos(args: Vec<String>) -> Result<()> {
         &workspace.join("LICENSE"),
         &meta,
     )?;
+
+    // Completions and man page, which the cask installs. A cross-built
+    // supervisor cannot run here, so one is built for this host; it links no
+    // CEF.
+    let host_supervisor = match parsed.target {
+        None => supervisor_bin,
+        Some(_) => {
+            build_binaries(&workspace, &["buffr"], parsed.release, None)?;
+            cargo_target_dir(&workspace, profile, None).join("buffr")
+        }
+    };
+    write_docs(&host_supervisor, &app_dir.join("Contents/Resources"))?;
 
     eprintln!();
     eprintln!("xtask: Buffr.app staged at {}", app_dir.display());
@@ -1176,13 +1232,16 @@ fn package_linux(args: Vec<String>) -> Result<()> {
 
     // 1. Build the workspace binaries. The buffr-core build.rs will stage
     //    libcef.so, *.pak, locales/, icudtl.dat next to the binaries.
-    build_binaries(&workspace, parsed.release, None)?;
+    build_binaries(&workspace, APP_PACKAGES, parsed.release, None)?;
 
     let target_dir = cargo_target_dir(&workspace, profile, None);
     let mut payload = collect_runtime_payload(&target_dir, &workspace.join("LICENSE"))?;
     if parsed.release {
         strip_runtime_libs(&mut payload, &target_dir)?;
     }
+
+    let docs = target_dir.join("buffr-docs");
+    write_docs(&payload.buffr, &docs)?;
 
     // 2. The source-build PKGBUILD, filled from Cargo.toml like every other
     //    package, so its version can never go stale.
@@ -1191,15 +1250,15 @@ fn package_linux(args: Vec<String>) -> Result<()> {
     }
 
     if matches!(parsed.variant, LinuxVariant::Deb | LinuxVariant::All) {
-        build_deb(&workspace, &dist_dir, &target_dir, &payload, &meta)?;
+        build_deb(&workspace, &dist_dir, &target_dir, &payload, &docs, &meta)?;
     }
 
     if matches!(parsed.variant, LinuxVariant::Rpm | LinuxVariant::All) {
-        build_rpm(&workspace, &dist_dir, &target_dir, &payload, &meta)?;
+        build_rpm(&workspace, &dist_dir, &target_dir, &payload, &docs, &meta)?;
     }
 
     if matches!(parsed.variant, LinuxVariant::Tarball | LinuxVariant::All) {
-        build_tarball(&workspace, &dist_dir, &target_dir, &payload, &meta)?;
+        build_tarball(&workspace, &dist_dir, &target_dir, &payload, &docs, &meta)?;
         write_sandbox_manifests(&dist_dir, &meta)?;
     }
 
@@ -1430,6 +1489,7 @@ fn build_deb(
     dist_dir: &Path,
     target_dir: &Path,
     payload: &RuntimePayload,
+    docs: &Path,
     meta: &PackageMeta,
 ) -> Result<()> {
     let version = &meta.version;
@@ -1455,6 +1515,40 @@ fn build_deb(
     let apps = debroot.join("usr/share/applications");
     fs::create_dir_all(&apps)?;
     fs::write(apps.join("buffr.desktop"), render_desktop(meta)?)?;
+
+    // Completions and man page, where Debian's shells and man look. Debian
+    // Policy has man pages gzipped.
+    for (file, dest) in [
+        (
+            "completions/buffr.bash",
+            "usr/share/bash-completion/completions/buffr",
+        ),
+        (
+            "completions/_buffr",
+            "usr/share/zsh/vendor-completions/_buffr",
+        ),
+        (
+            "completions/buffr.fish",
+            "usr/share/fish/vendor_completions.d/buffr.fish",
+        ),
+        ("man/buffr.1", "usr/share/man/man1/buffr.1"),
+    ] {
+        let dest = debroot.join(dest);
+        let dir = dest
+            .parent()
+            .ok_or_else(|| anyhow!("`{}` has no parent", dest.display()))?;
+        fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        fs::copy(docs.join(file), &dest)
+            .with_context(|| format!("copy {file} -> {}", dest.display()))?;
+    }
+    let status = Command::new("gzip")
+        .arg("-9n")
+        .arg(debroot.join("usr/share/man/man1/buffr.1"))
+        .status()
+        .context("spawning gzip")?;
+    if !status.success() {
+        bail!("gzip of the man page exited {status:?}");
+    }
 
     // DEBIAN/{control,postinst,prerm}.
     let debian = debroot.join("DEBIAN");
@@ -1544,6 +1638,7 @@ fn build_rpm(
     dist_dir: &Path,
     target_dir: &Path,
     payload: &RuntimePayload,
+    docs: &Path,
     meta: &PackageMeta,
 ) -> Result<()> {
     let version = &meta.version;
@@ -1569,6 +1664,8 @@ fn build_rpm(
     // Stage the runtime payload at SOURCES/payload/ — the spec %install
     // hook copies from %{_sourcedir}/payload/ into %{buildroot}/opt/buffr.
     stage_payload(&sources.join("payload"), payload)?;
+    // SOURCES/completions/ and SOURCES/man/.
+    copy_dir_recursive(docs, &sources)?;
 
     // .desktop + icon as plain SOURCES (the spec installs them into
     // /usr/share/applications and /usr/share/icons/.../apps).
@@ -1655,12 +1752,15 @@ fn render_rpm_spec(meta: &PackageMeta, arch: &str) -> Result<String> {
 ///   LICENSE
 ///   buffr.desktop       (XDG desktop entry; AUR/manual installs use it)
 ///   buffr.png           (512x512 icon; same)
+///   completions/...     (bash, zsh and fish)
+///   man/buffr.1
 /// ```
 fn build_tarball(
     workspace: &Path,
     dist_dir: &Path,
     target_dir: &Path,
     payload: &RuntimePayload,
+    docs: &Path,
     meta: &PackageMeta,
 ) -> Result<()> {
     let arch = host_rpm_arch();
@@ -1671,6 +1771,7 @@ fn build_tarball(
             .with_context(|| format!("wiping existing {}", staging.display()))?;
     }
     stage_payload(&staging, payload)?;
+    copy_dir_recursive(docs, &staging)?;
 
     // Bundle XDG metadata so packagers (-bin AUR, manual installs) can
     // wire `buffr.desktop` + icon without fetching extra sources. The
@@ -2998,6 +3099,7 @@ mod tests {
             "contact: \"mxaddict@kryptic.sh\"\n",
             "issues: \"https://github.com/kryptic-sh/buffr/issues\"\n",
             "website: \"https://www.kryptic.sh/projects/buffr/\"\n",
+            "    completer: usr/share/buffr/completions/buffr.bash\n",
         ] {
             assert!(
                 snap.contains(line),
@@ -3018,6 +3120,68 @@ mod tests {
                 "metainfo lacks {element}:\n{metainfo}"
             );
         }
+    }
+
+    /// Each template that installs the completions and the man page takes
+    /// every one of [`DOC_FILES`] from where xtask, or its own build, puts it.
+    #[test]
+    fn templates_install_every_doc_file() {
+        let meta = PackageMeta::sample();
+        let values = meta
+            .values()
+            .with("DISPLAY_NAME", DISPLAY_NAME)
+            .with("SHA256_AARCH64_DARWIN", "a".repeat(64));
+        let cask = fill(CASK_TEMPLATE, Syntax::RubyDoubleQuoted, &values).unwrap();
+        let spec = render_rpm_spec(&meta, "x86_64").unwrap();
+        let pkgbuild = render_pkgbuild(&meta).unwrap();
+        let pkgbuild_bin = include_str!("../../pkg/aur/PKGBUILD-bin.in");
+        for (file, _) in DOC_FILES {
+            let name = file.rsplit('/').next().unwrap();
+            for (template, text, taken) in [
+                (
+                    "cask",
+                    cask.as_str(),
+                    format!("Buffr.app/Contents/Resources/{file}\"\n"),
+                ),
+                (
+                    "rpm spec",
+                    spec.as_str(),
+                    format!("%{{_sourcedir}}/{file} "),
+                ),
+                (
+                    "PKGBUILD",
+                    pkgbuild.as_str(),
+                    format!("target/release/{name} \""),
+                ),
+                (
+                    "PKGBUILD-bin",
+                    pkgbuild_bin,
+                    format!("-Dm644 \"$pkgdir/opt/buffr/{file}\""),
+                ),
+            ] {
+                assert!(text.contains(&taken), "{template} does not install {file}");
+            }
+        }
+    }
+
+    /// A stand-in `buffr` that prints its arguments, then one that prints
+    /// nothing.
+    #[cfg(unix)]
+    #[test]
+    fn write_docs_writes_what_buffr_prints() {
+        let tmp = tempdir();
+        let buffr = tmp.path().join("buffr");
+        fs::write(&buffr, "#!/bin/sh\necho \"$@\"\n").unwrap();
+        set_executable(&buffr).unwrap();
+        let docs = tmp.path().join("docs");
+        write_docs(&buffr, &docs).unwrap();
+        for (file, args) in DOC_FILES {
+            let written = fs::read_to_string(docs.join(file)).unwrap();
+            assert_eq!(written, format!("{}\n", args.join(" ")), "{file}");
+        }
+
+        fs::write(&buffr, "#!/bin/sh\n").unwrap();
+        assert!(write_docs(&buffr, &docs).is_err(), "an empty output passed");
     }
 
     #[test]
@@ -3068,6 +3232,12 @@ mod tests {
         );
         assert_eq!(json["architecture"]["arm64"]["hash"], sum);
         assert_eq!(json["checkver"]["github"], meta.repository);
+        assert!(
+            json["notes"]
+                .as_str()
+                .is_some_and(|n| n.contains("buffr --completions powershell | Out-String")),
+            "{scoop}"
+        );
         // Scoop's own `$version` is left for Scoop.
         assert_eq!(
             json["autoupdate"]["architecture"]["64bit"]["url"],

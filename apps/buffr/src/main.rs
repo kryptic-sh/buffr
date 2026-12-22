@@ -29,6 +29,7 @@
 //! ## Usage
 //!
 //! ```sh
+//! buffr --completions <SHELL> | --man   # print and exit, see `docs`
 //! buffr [buffr-app-args...]
 //! # or, for testing/dev:
 //! BUFFR_CHILD_BIN=/path/to/buffr-app buffr [args...]
@@ -44,15 +45,19 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use clap::Parser;
+use clap_complete::Shell;
 
+mod docs;
 #[cfg(any(unix, windows))]
 mod supervisor;
 
 /// Crash-restart + hang watchdog supervisor for the buffr browser.
 ///
 /// Spawns `buffr-app` (the browser binary) and automatically restarts it
-/// on crash or UI hang. Stops after 3 crashes/hangs in 30 seconds and
-/// points at the crash log directory. Linux and macOS in this release.
+/// on crash or UI hang. Stops after 3 crashes/hangs in 30 seconds and says
+/// how to capture the browser's log. Every argument it does not take itself
+/// is forwarded to `buffr-app`, and so is everything after the first such
+/// argument, so the supervisor's own flags go first.
 #[derive(Debug, Parser)]
 #[command(
     name = "buffr",
@@ -68,11 +73,19 @@ struct Cli {
     #[arg(long, default_value_t = 8, value_name = "SEC")]
     heartbeat_timeout: u64,
 
-    /// Disable the UDS heartbeat entirely. The supervisor only watches exit
-    /// codes (Round-1 behaviour). Useful when attaching a debugger or
-    /// deliberately stopping the child with SIGSTOP for testing.
+    /// Disable the heartbeat (a Unix socket, or a named pipe on Windows), so
+    /// the supervisor only watches exit codes. Useful when attaching a
+    /// debugger or deliberately suspending the child for testing.
     #[arg(long)]
     heartbeat_disable: bool,
+
+    /// Print the completion script for SHELL and exit.
+    #[arg(long, value_enum, value_name = "SHELL", exclusive = true)]
+    completions: Option<Shell>,
+
+    /// Print the roff man page and exit.
+    #[arg(long, exclusive = true)]
+    man: bool,
 
     /// Arguments forwarded verbatim to the buffr child process.
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -140,6 +153,17 @@ fn which_buffr() -> anyhow::Result<PathBuf> {
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+
+    // Answered before anything else, so they need no browser, display or
+    // log: packaging runs them.
+    if let Some(shell) = cli.completions {
+        docs::write_completions(shell, &mut std::io::stdout().lock())?;
+        return Ok(());
+    }
+    if cli.man {
+        docs::write_man(&mut std::io::stdout().lock())?;
+        return Ok(());
+    }
 
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)

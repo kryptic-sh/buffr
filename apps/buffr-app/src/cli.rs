@@ -1,18 +1,16 @@
-//! The command-line surface: argument definitions, subcommand
-//! dispatch, and the one-shot subcommand implementations.
+//! Subcommand dispatch and the one-shot subcommand implementations.
 //!
 //! Everything here runs before (and instead of) the event loop: the
-//! process prints, exits, and never reaches `AppState`. Keeping the
-//! `Cli` definition next to the code that acts on it means adding a
-//! flag touches one file.
+//! process prints, exits, and never reaches `AppState`. The arguments
+//! themselves are declared in `buffr-cli`, which the supervisor shares.
 //!
 //! The `open_*_for_cli` helpers each resolve the profile dirs and open
 //! one store; they are deliberately not shared with the running app,
 //! which keeps its stores open for the process lifetime.
 use anyhow::{Context, Result};
-use clap::Parser;
 use std::path::PathBuf;
 
+use buffr_cli::Cli;
 use buffr_config::{Config, ConfigSource};
 use buffr_permissions::Permissions;
 
@@ -416,168 +414,6 @@ pub(crate) fn run_list_session() -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// ASCII-art banner. Regenerate with:
-///
-/// ```sh
-/// figlet -f "ANSI Regular" buffr > apps/buffr-app/src/art.txt
-/// ```
-const LONG_ABOUT: &str = concat!(
-    "\n",
-    include_str!("art.txt"),
-    "\nGPU-accelerated CEF web browser · v",
-    env!("CARGO_PKG_VERSION"),
-);
-
-#[derive(Parser, Debug)]
-#[command(name = "buffr-app", version, about = "GPU-accelerated CEF web browser", long_about = LONG_ABOUT)]
-pub(crate) struct Cli {
-    /// Print resolved config (TOML) to stdout and exit.
-    #[arg(long)]
-    pub(crate) print_config: bool,
-    /// Validate the config file and exit non-zero on failure.
-    #[arg(long)]
-    pub(crate) check_config: bool,
-    /// Override config file path (default: XDG location).
-    #[arg(long, value_name = "PATH")]
-    pub(crate) config: Option<PathBuf>,
-    /// Override `general.homepage` for this run.
-    #[arg(long, value_name = "URL")]
-    pub(crate) homepage: Option<String>,
-    /// Import bookmarks from a Netscape Bookmark File (HTML). Runs
-    /// without launching CEF; prints the import count to stdout.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) import_bookmarks: Option<PathBuf>,
-    /// Print every bookmark to stdout and exit. Debug aid until UI lands.
-    #[arg(long)]
-    pub(crate) list_bookmarks: bool,
-    /// Print every bookmark tag (sorted) to stdout and exit.
-    #[arg(long)]
-    pub(crate) list_bookmarks_tags: bool,
-    /// Print every download (most-recent first) to stdout and exit.
-    /// Debug aid until the downloads pane lands (Phase 5b chrome).
-    #[arg(long)]
-    pub(crate) list_downloads: bool,
-    /// Delete every `Completed` download row (keeps Failed/Canceled).
-    /// Prints the count removed.
-    #[arg(long)]
-    pub(crate) clear_completed_downloads: bool,
-    /// Print every persisted zoom override (`<domain>\t<level>`) and
-    /// exit. Debug aid until UI lands.
-    #[arg(long)]
-    pub(crate) list_zoom: bool,
-    /// Wipe the per-site zoom store. Prints the count of rows removed.
-    #[arg(long)]
-    pub(crate) clear_zoom: bool,
-    /// Run in private mode: every store is in-memory, the CEF cache
-    /// lives in a tempdir under `$TMPDIR/buffr-private-<pid>` that is
-    /// deleted on shutdown. Nothing persists across restarts.
-    ///
-    /// This is single-window incognito — there is no IPC isolation
-    /// from other buffr processes; full-process compartmentalisation
-    /// (Tor-Browser-grade) is out of scope for Phase 5.
-    #[arg(long)]
-    pub(crate) private: bool,
-    /// Smoke-test flag for Phase 3 find-in-page wiring. After the
-    /// browser is created and the homepage starts loading, kicks off
-    /// a single find for `<query>` (forward search). Match counts
-    /// are routed through the statusline; tracing also logs each
-    /// `OnFindResult` tick so the smoke job can scrape them.
-    #[arg(long, value_name = "QUERY")]
-    pub(crate) find: Option<String>,
-    /// Open this URL in an extra tab on launch. Repeatable; tabs are
-    /// added in order after any restored session and the homepage.
-    #[arg(long = "new-tab", value_name = "URL", action = clap::ArgAction::Append)]
-    pub(crate) new_tab: Vec<String>,
-    /// Skip session restore for this run. The homepage opens in a
-    /// single tab and a fresh session file is written on exit.
-    #[arg(long)]
-    pub(crate) no_restore: bool,
-    /// Print the saved session (one URL per line, `*` prefix for
-    /// pinned tabs) to stdout and exit. Does not launch CEF.
-    #[arg(long)]
-    pub(crate) list_session: bool,
-    /// Print every persisted permission decision and exit.
-    /// Output: `<origin>\t<capability>\t<decision>\t<set_at>`.
-    #[arg(long)]
-    pub(crate) list_permissions: bool,
-    /// Wipe the permissions table. Prints the count of rows removed.
-    #[arg(long)]
-    pub(crate) clear_permissions: bool,
-    /// Drop every stored permission decision for `<ORIGIN>`. Prints
-    /// the count of rows removed.
-    #[arg(long, value_name = "ORIGIN")]
-    pub(crate) forget_origin: Option<String>,
-    /// Print every history entry (most-recent first) and exit.
-    /// Debug aid until the history UI lands. See also `--history-limit`.
-    #[arg(long)]
-    pub(crate) list_history: bool,
-    /// Frecency-search history for `<QUERY>` and print matches, best
-    /// first. Mutually exclusive with `--list-history` (search wins).
-    #[arg(long, value_name = "QUERY")]
-    pub(crate) search_history: Option<String>,
-    /// Maximum rows returned by `--list-history` / `--search-history`.
-    /// Defaults to 100.
-    #[arg(long, value_name = "N")]
-    pub(crate) history_limit: Option<usize>,
-    /// Print the telemetry on/off state, the on-disk counter file
-    /// path, and the current counter table; exit 0. No CEF init.
-    #[arg(long)]
-    pub(crate) telemetry_status: bool,
-    /// Reset every counter to zero (truncates the on-disk JSON to
-    /// `{}`). No-op when telemetry is disabled. Prints "telemetry
-    /// counters reset" and exits 0.
-    #[arg(long)]
-    pub(crate) reset_telemetry: bool,
-    /// Print every captured panic report (most recent first) and
-    /// exit 0. No CEF init.
-    #[arg(long)]
-    pub(crate) list_crashes: bool,
-    /// Delete crash reports older than `crash_reporter.purge_after_days`.
-    /// Prints "purged N reports" and exits 0.
-    #[arg(long)]
-    pub(crate) purge_crashes: bool,
-    /// Phase 6 update channel: hit GitHub releases now, print the
-    /// resolved status, exit 0. No CEF init. Honors
-    /// `[updates] enabled = false` (prints `disabled` without any
-    /// network call).
-    #[arg(long)]
-    pub(crate) check_for_updates: bool,
-    /// Read the on-disk update cache and print the cached status. No
-    /// network. No CEF init. The statusline reads the same cache.
-    #[arg(long)]
-    pub(crate) update_status: bool,
-    /// Print every default-bound `PageAction` and the keys that bind
-    /// it. Exits 0 — used to verify keyboard-only paths for the a11y
-    /// audit. No CEF init.
-    #[arg(long)]
-    pub(crate) audit_keymap: bool,
-    /// Override the default engine backend for this run. Synthesises a single
-    /// instance with the chosen backend and routes every tab through it,
-    /// ignoring `[engines]` config. Valid values: cef.
-    #[arg(long, value_name = "NAME")]
-    pub(crate) engine: Option<String>,
-    /// URLs to open. Each becomes a new tab. When another buffr instance is
-    /// already running on the same profile, these are forwarded to it and
-    /// this process exits 0. Combined with `--new-tab` URLs for forwarding.
-    #[arg(value_name = "URL")]
-    pub(crate) urls: Vec<String>,
-    /// Hidden smoke-test flag: launch the event loop, wait for the
-    /// first `WindowEvent::RedrawRequested` (proves the windowing
-    /// backend reached steady state and the compositor / window
-    /// manager accepted the surface), then exit 0. Bounded by
-    /// `--smoke-test-timeout-ms` (default 30 000) so CI never hangs.
-    /// Used by the cross-platform CI smoke harness to catch
-    /// regressions in the wayr / winit backends that don't surface
-    /// at compile time.
-    #[arg(long, hide = true)]
-    pub(crate) smoke_test: bool,
-    /// Smoke-test timeout in milliseconds. Process exits non-zero if
-    /// no `RedrawRequested` event arrives within this budget. Only
-    /// honoured when `--smoke-test` is set.
-    #[arg(long, default_value = "30000", hide = true)]
-    pub(crate) smoke_test_timeout_ms: u64,
 }
 
 /// Run the first matching one-shot subcommand, if any.

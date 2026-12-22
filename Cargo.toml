@@ -7,6 +7,7 @@ members = [
     "crates/buffr-modal",
     "crates/buffr-ui",
     "crates/buffr-config",
+    "crates/buffr-cli",
     "crates/buffr-store",
     "crates/buffr-history",
     "crates/buffr-bookmarks",
@@ -72,6 +73,9 @@ lzma-rust2 = { version = "0.27", default-features = false }
 # verify against.
 sha1 = "0.11"
 clap = { version = "4", features = ["derive"] }
+# `buffr --completions` and `buffr --man`.
+clap_complete = "4"
+clap_mangen = "0.3"
 notify = "8"
 # History store deps. `rusqlite`'s `bundled` feature is opted-in by
 # `buffr-history` — we expose the workspace base here without features
@@ -112,6 +116,8 @@ buffr-core = { path = "crates/buffr-core" }
 buffr-modal = { path = "crates/buffr-modal" }
 buffr-ui = { path = "crates/buffr-ui" }
 buffr-config = { path = "crates/buffr-config" }
+# The browser's command line, shared with the supervisor.
+buffr-cli = { path = "crates/buffr-cli" }
 # Shared SQLite open/tune + migration runner behind the five stores.
 buffr-store = { path = "crates/buffr-store" }
 buffr-history = { path = "crates/buffr-history" }

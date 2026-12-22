@@ -8,11 +8,11 @@
 //! and `Art` to a half-bright dim so the wordmark sits behind the moving
 //! highlight.
 //!
-//! `art.txt` is shared with the `buffr-app --help` figlet header.
+//! `art.txt` lives in `buffr-cli`, whose `--help` banner it also is.
 
+use buffr_cli::ART;
 use hjkl_splash::{CellKind, Layout, Splash};
 
-const ART: &str = include_str!("art.txt");
 const ROWS: u16 = 5;
 const COLS: u16 = 41;
 

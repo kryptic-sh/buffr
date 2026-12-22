@@ -61,11 +61,11 @@ permission dumps, `--private`, `--audit-keymap`, update flags, and so on).
 Both `--print-config` and `--check-config` short-circuit before CEF initializes,
 so they're safe to run on a headless host.
 
-> The flags above are parsed by the **browser** binary (`buffr-app`,
-> `apps/buffr-app/src/main.rs`). The `buffr` supervisor takes only
-> `--heartbeat-timeout`, `--heartbeat-disable`, and `--help`/`--version`;
-> everything else it forwards verbatim to the child, so `buffr --check-config`
-> works from the user's point of view.
+> The flags above are parsed by the **browser** binary (`buffr-app`), and
+> declared in `crates/buffr-cli`. The `buffr` supervisor takes only
+> `--heartbeat-timeout`, `--heartbeat-disable`, `--completions`, `--man`, and
+> `--help`/`--version`; everything else it forwards verbatim to the child, so
+> `buffr --check-config` works from the user's point of view.
 
 ## Schema
 

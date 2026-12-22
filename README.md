@@ -69,6 +69,7 @@ is just absent from the release pipeline, not from the code.
 | `buffr-modal`       | Vim page-mode FSM, keymap trie, `hjkl-engine` edit-mode bridge.     |
 | `buffr-ui`          | Statusline, tab strip, input bar, permission / confirm prompts.     |
 | `buffr-config`      | TOML config loader, validator, hot-reload watcher.                  |
+| `buffr-cli`         | The browser's arguments, shared by `buffr-app` and `buffr`.         |
 | `buffr-store`       | Shared SQLite open/tune + migration runner behind the five stores.  |
 | `buffr-history`     | SQLite-backed browsing history (frecency search).                   |
 | `buffr-bookmarks`   | SQLite-backed bookmark store with tags + Netscape import.           |
@@ -121,6 +122,16 @@ Pre-built packages on every tag, on the
 
 > **Heads-up:** `cargo install buffr` is **not** a supported install path — see
 > the note in [Build](#build) below.
+
+`buffr --completions <SHELL>` prints a completion script (bash, zsh, fish,
+powershell or elvish) and `buffr --man` the man page; both cover the browser's
+options too, and start no browser. The `.deb`, `.rpm`, AUR and Homebrew packages
+install the man page and the bash, zsh and fish completions, the `.tar.gz`
+carries them in `completions/` and `man/`, and the snap registers the bash one.
+The Homebrew cask puts no `buffr` on `PATH`, so its completions apply once you
+add `Buffr.app/Contents/MacOS` to it. With Scoop, enable PowerShell completions
+by adding `buffr --completions powershell | Out-String | Invoke-Expression` to
+your `$PROFILE`.
 
 ## Build
 

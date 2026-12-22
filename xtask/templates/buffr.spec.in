@@ -44,6 +44,15 @@ if [ -f %{_sourcedir}/buffr.png ]; then
         %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/buffr.png
 fi
 
+install -D -m 644 %{_sourcedir}/completions/buffr.bash \
+    %{buildroot}%{_datadir}/bash-completion/completions/buffr
+install -D -m 644 %{_sourcedir}/completions/_buffr \
+    %{buildroot}%{_datadir}/zsh/site-functions/_buffr
+install -D -m 644 %{_sourcedir}/completions/buffr.fish \
+    %{buildroot}%{_datadir}/fish/vendor_completions.d/buffr.fish
+install -D -m 644 %{_sourcedir}/man/buffr.1 \
+    %{buildroot}%{_datadir}/man/man1/buffr.1
+
 %post
 # /usr/local/bin symlinks for all buffr binaries. Mirrors deb postinst.
 mkdir -p /usr/local/bin
@@ -79,6 +88,10 @@ exit 0
 /opt/buffr
 %{_datadir}/applications/buffr.desktop
 %{_datadir}/icons/hicolor/512x512/apps/buffr.png
+%{_datadir}/bash-completion/completions/buffr
+%{_datadir}/zsh/site-functions/_buffr
+%{_datadir}/fish/vendor_completions.d/buffr.fish
+%{_datadir}/man/man1/buffr.1
 
 %changelog
 * Thu Apr 30 2026 {MAINTAINER} - {VERSION}-1

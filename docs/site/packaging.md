@@ -108,6 +108,10 @@ Layout on disk:
 └── icon.png
 /usr/share/applications/buffr.desktop
 /usr/share/icons/hicolor/512x512/apps/buffr.png
+/usr/share/bash-completion/completions/buffr
+/usr/share/zsh/vendor-completions/_buffr
+/usr/share/fish/vendor_completions.d/buffr.fish
+/usr/share/man/man1/buffr.1.gz
 /usr/local/bin/buffr     -> /opt/buffr/buffr      (postinst symlinks)
 /usr/local/bin/buffr-app -> /opt/buffr/buffr-app
 /usr/local/bin/buffr-helper -> /opt/buffr/buffr-helper

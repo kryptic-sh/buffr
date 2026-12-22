@@ -23,6 +23,13 @@ long-description = "buffr is a modal web browser that pairs a Vim-flavored input
 # its cef_variables.cmake: Chromium 151 and later need macOS 13.
 macos-minimum = "13.0"
 
+# For the shared kryptic-sh/actions, which read these only when they write a
+# package file themselves: buffr's templates and `cargo xtask` install the
+# files without them.
+[package.metadata.kryptic]
+completions = true # `buffr --completions bash|zsh|fish`
+man = true # `buffr --man`
+
 [[bin]]
 name = "buffr"
 path = "src/main.rs"
@@ -32,6 +39,9 @@ anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 clap.workspace = true
+clap_complete.workspace = true
+clap_mangen.workspace = true
+buffr-cli.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.31", features = ["process", "signal", "user"] }

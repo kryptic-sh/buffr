@@ -8,6 +8,18 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **`buffr --completions <SHELL>` and `buffr --man`** print a completion script
+  (bash, zsh, fish, powershell or elvish) and the man page. Both cover the
+  supervisor's flags and the browser's, and start no browser.
+- The deb, rpm, AUR `buffr-bin`, source PKGBUILD and Homebrew cask install the
+  man page and the bash, zsh and fish completions. The tarball and the macOS app
+  bundle carry the same four files, the snap registers the bash completion, and
+  the Scoop manifest says how to enable the PowerShell one. The cask puts no
+  `buffr` on `PATH`, so its completions apply only once the app's
+  `Contents/MacOS` is on it.
+
 ### Changed
 
 - **Every package describes buffr the same way, from Cargo.toml.** The deb, rpm,
@@ -27,7 +39,9 @@ and this project adheres to
   repository's own `LICENSE` (0BSD, for the package sources) names the same
   copyright holder.
 - `buffr -h` shows the package description; `buffr --help` still explains the
-  crash-restart supervisor.
+  crash-restart supervisor. It no longer says that only Linux and macOS are
+  supervised, or that the heartbeat is a Unix socket on every platform, and it
+  now says that other arguments go to the browser.
 - The source-build PKGBUILD is written to `target/dist/linux/PKGBUILD` by
   `cargo xtask package-linux`, with the release's version. The copy committed in
   `pkg/aur/PKGBUILD` is gone: it was not published and had fallen behind at
