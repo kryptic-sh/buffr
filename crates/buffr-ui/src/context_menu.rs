@@ -68,7 +68,7 @@ pub struct ContextMenuOverlay {
     /// The measurement walks every non-separator label through the
     /// glyph cache (per-glyph mutex lock); the overlay is rebuilt per
     /// dirty frame while a menu is open, so re-measuring in `paint`
-    /// repeated that walk per frame (perf §22 C-P1). The caller caches
+    /// repeated that walk per frame. The caller caches
     /// the same value for hit-testing (`ActiveContextMenu::panel_w`).
     pub panel_w: u32,
     /// Panel height in pixels, computed once at construction (pure
@@ -126,8 +126,7 @@ impl ContextMenuOverlay {
     /// Compute the pixel width required to display all entry labels.
     /// The measurement point for the panel width: callers with a stable
     /// entry list cache the result and pass it to [`Self::contains_at`] /
-    /// [`Self::hit_test`] instead of re-measuring every label per event
-    /// (perf §14-15).
+    /// [`Self::hit_test`] instead of re-measuring every label per event.
     pub fn preferred_width_for(entries: &[ContextMenuEntry]) -> u32 {
         let label_w = entries
             .iter()
@@ -160,8 +159,7 @@ impl ContextMenuOverlay {
         }
 
         // Measured once at construction — re-measuring here re-walked
-        // every label through the glyph cache per dirty frame (perf §22
-        // C-P1).
+        // every label through the glyph cache per dirty frame.
         let panel_w = self.panel_w as i32;
         let panel_h = self.panel_h as i32;
 

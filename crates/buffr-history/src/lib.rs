@@ -746,7 +746,7 @@ mod tests {
 
     #[test]
     fn empty_skip_schemes_records_everything() {
-        // §11-10: `[privacy] skip_schemes = []` means "record all
+        // `[privacy] skip_schemes = []` means "record all
         // schemes", not "fall back to the defaults".
         let h = History::builder()
             .in_memory()

@@ -116,8 +116,7 @@ impl Session {
 /// the kept list. The saved `active` index refers to the *pre-filter*
 /// [`Session::entries`] order, so every dropped entry before it shifts
 /// the active tab down by one; an adjusted index past the end of the
-/// kept list comes back `None` and the restorer falls back to tab 0
-/// (§20-2).
+/// kept list comes back `None` and the restorer falls back to tab 0.
 pub fn filter_entries<'a, F>(
     entries: impl Iterator<Item = (&'a str, bool)>,
     active: Option<usize>,
@@ -259,7 +258,7 @@ mod tests {
 
     #[test]
     fn filter_entries_rebases_active_across_dropped_entries() {
-        // §20-2 repro: a dropped entry before the saved active index
+        // A dropped entry before the saved active index
         // shifts it down by one.
         let mut s = Session::from_tabs([
             ("https://a.example/", false),

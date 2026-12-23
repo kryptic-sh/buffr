@@ -47,8 +47,9 @@ production lines or fewer, were skimmed and need nothing.
 
 ### What goes with crcbl
 
-The backlog ("Dependencies") has the owner's plan to replace winit, wgpu and
-what is built on them with crcbl. Do not split, cut or rename these first:
+The owner's plan to replace winit, wgpu and what is built on them with crcbl is
+in the backlog ([move to crcbl](../backlog/move-to-crcbl.md)). Do not split, cut
+or rename these first:
 
 - `apps/buffr-app/src/`: `render.rs`, `chrome_paint.rs`, `paint_policy.rs`,
   `cef_translate.rs` and `windowing/`.
@@ -222,7 +223,8 @@ variable already starts with `BUFFR_`, and no test is named `test_…`.
   which raises it. For `--no-restore`, change `docs/site/multi-tab.md` and the
   comments in `main.rs` and `session.rs`. For the heartbeat flags, change
   `docs/site/dev.md`, `config.md` and `updates.md`, the supervisor tests and the
-  backlog entry that names `--heartbeat-disable`.
+  [Windows UI hang item](../backlog/windows-ui-hang.md), which names
+  `--heartbeat-disable`.
 - **Log targets.** The code is in `buffr-cef` but logs as `buffr_core`. **This
   one is a trap:** a `RUST_LOG=buffr_core=debug` filter keeps working and
   silently stops showing those lines. Users change it to `buffr_cef=debug`, or
@@ -255,7 +257,9 @@ The counts leave out `buffr-webkit` and `buffr-poc`.
 - **Panics that need not be.** `generate_token` (`internal_server.rs`) expects
   the OS random source, the accept thread in `single_instance.rs` and the e2e
   key thread expect a spawn, and `context_menu.take().unwrap()` appears twice.
-  Return the error, or use `let … else`.
+  Return the error, or use `let … else`. `generate_token`'s comment calls its
+  panic intentional (no OS CSPRNG means a broken system), but the `getrandom`
+  call can fail in a minimal container and then the browser does not start.
 - **Types.** `EditFocus` is an `Option`. `permissions_prompt` with
   `permissions_prompt_id`, and `session_dirty` with `session_dirty_since`, are
   one `Option` each. The mouse-button modifier flags are bare numbers in two
@@ -304,10 +308,13 @@ re-exports keep the old paths. New module files are `x.rs` beside `x/`;
      `engine_router.rs` (`buffr-app`) and `edit.rs` (`buffr-core`). `main` gives
      WPE WebKit as the reason for `_exit(0)`: it needs a new reason, found by
      checking a clean shutdown without it on Linux and macOS;
-   - in the backlog, the entries about the crate alone. Where an entry only uses
-     webkit as its example (the session-restore pin bug, "1 tab on cef + 1 tab
-     on webkit") or also covers `fuzz` or crcbl, edit, don't delete, and
-     re-check each multi-engine bug with two `cef` instances.
+   - [the crate's backlog item](../backlog/webkit-crate.md). Items that also
+     mention the crate are edited, not deleted:
+     [lockfiles](../backlog/stale-lockfiles.md),
+     [crcbl](../backlog/move-to-crcbl.md),
+     [stale docs](../backlog/stale-docs-and-comments.md),
+     [coverage gaps](../backlog/review-coverage-gaps.md) and
+     [the plan's decisions](../backlog/refactor-plan-decisions.md).
 
    A `Removed` entry in `CHANGELOG.md`. Proof: the gate, and
    `git grep -i webkit -- . ':!CHANGELOG.md' ':!docs/plan'` in which only sample
@@ -333,9 +340,10 @@ re-exports keep the old paths. New module files are `x.rs` beside `x/`;
    lands**, which runs the packaging jobs. Keep: package output.
 5. **`apps/buffr`.** `unix.rs` and `windows.rs`, tests with them. Proof: move.
    Keep: Windows code gets clippy in CI and no tests.
-6. **`host.rs`.** The seven modules, after the tab title fix in the backlog.
-   Proof: move. Keep: one `impl BrowserEngine` block, moved whole; unit tests go
-   with their subjects, and those of the URL helpers stay.
+6. **`host.rs`.** The seven modules, after
+   [the tab title fix](../backlog/tab-titles-and-progress.md). Proof: move.
+   Keep: one `impl BrowserEngine` block, moved whole; unit tests go with their
+   subjects, and those of the URL helpers stay.
 7. **`handlers.rs`.** The six modules, then cut `on_console_message`. Proof:
    move, then cut. Keep: the explicit log targets, and the names that the
    `wrap_*!` macros generate.
@@ -376,7 +384,8 @@ re-exports keep the old paths. New module files are `x.rs` beside `x/`;
 18. **`dispatch_context_menu_item`** by item group; `dispatch_action` shares the
     engine swap with `check_cross_engine_nav`. The second is not a pure cut:
     test the swap first. Keep: `:engine`.
-19. **`run_supervisor`,** after the Windows variables fix in the backlog. The
+19. **`run_supervisor`,** after the Windows variables fix
+    ([supervisor and pipes](../backlog/windows-supervisor-and-pipes.md)). The
     restart decision and the shared constants into `supervisor.rs`. This is not
     a pure cut: the two platforms log different shutdown texts and give
     different advice, so the shared code takes the text as a parameter. Proof:
@@ -453,13 +462,16 @@ a green dispatch run before they land. The publish jobs run only on a tag.
 - **No other plan exists.**
 - **Open pull requests** #257 (`nix`) and #258 (`rusqlite`) change manifests and
   the lockfile only. Either order works.
-- **Bugs in the backlog:** the tab title fix lands before slice 6, and the
-  Windows variables fix before slice 19.
+- **Bugs in the backlog:**
+  [the tab title fix](../backlog/tab-titles-and-progress.md) lands before slice
+  6, and the [Windows variables fix](../backlog/windows-supervisor-and-pipes.md)
+  before slice 19.
 - **crcbl** is not started. This plan goes first and leaves what crcbl replaces.
   If crcbl starts first, slices 9 to 11, 16 and 17 are re-read against it.
-- **"Scope PR CI runs"** in the backlog also edits `ci.yml`. Do slice 15 first.
-- **"Stale docs and comments"** in the backlog is separate. A move fixes only
-  the references it makes wrong.
+- **[Scope PR CI runs](../backlog/scope-pr-ci-runs.md)** also edits `ci.yml`. Do
+  slice 15 first.
+- **[Stale docs and comments](../backlog/stale-docs-and-comments.md)** is
+  separate. A move fixes only the references it makes wrong.
 
 ## Left alone
 
@@ -485,7 +497,7 @@ a green dispatch run before they land. The publish jobs run only on a tag.
    crcbl removes `buffr-poc` anyway, and git keeps it. It also settles the crcbl
    entry's question about its subsurface. (b) Wait, and leave it untouched.
    Slices 23, 25 and 26 change what it compiles against, so it would break
-   unseen. **Recommended: (a).**
+   unseen unless a Linux job builds it. **Recommended: (a).**
 3. **`ci.yml`.** (a) Move the packaging jobs to `package.yml`. (b) Leave it as a
    list of jobs. **Recommended: (a).** A dispatch run proves it before it lands.
    The publish jobs stay put.

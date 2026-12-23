@@ -169,7 +169,7 @@ impl TabStrip {
 
         let mut x = GUTTER as i32;
         // Widest 2-char badge label + its side padding — loop-invariant,
-        // measured once per frame instead of per tab (perf §14-9).
+        // measured once per frame instead of per tab.
         let two_char_px = font::text_width("WW") as i32;
         let badge_content_w = two_char_px + 2 * BADGE_SIDE_PAD;
         for (i, tab) in self.tabs.iter().enumerate() {

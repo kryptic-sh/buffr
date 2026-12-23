@@ -28,10 +28,10 @@ const MAX_SOURCE_BYTES: usize = 10 * 1024 * 1024;
 
 /// Registry + loader pair, built once per process. Rebuilding either on
 /// every view-source request re-parsed the embedded `bonsai.toml`
-/// manifest and re-resolved the XDG data/cache dirs each time (perf
-/// §19-1); the `&str` returned by `name_for_path` borrows from the
-/// registry, so once this lives in a `OnceLock` the language names are
-/// `'static` and can key the grammar cache below.
+/// manifest and re-resolved the XDG data/cache dirs each time; the `&str`
+/// returned by `name_for_path` borrows from the registry, so once this lives
+/// in a `OnceLock` the language names are `'static` and can key the grammar
+/// cache below.
 struct GrammarEnv {
     registry: GrammarRegistry,
     loader: GrammarLoader,
@@ -49,8 +49,7 @@ static GRAMMARS: OnceLock<Mutex<HashMap<&'static str, Arc<Grammar>>>> = OnceLock
 /// Languages whose grammar failed to load. A load failure is not
 /// transient — the artifact either exists on disk or it does not — so a
 /// failed dlopen is cached too, or every view-source request for that
-/// language re-runs the load + query parse before falling back to `<pre>`
-/// (perf §22 D-P2).
+/// language re-runs the load + query parse before falling back to `<pre>`.
 static FAILED_GRAMMARS: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
 
 fn grammar_env() -> Option<&'static GrammarEnv> {
@@ -131,10 +130,10 @@ fn try_highlight(url: &str, text: &str) -> Option<String> {
         return None;
     };
 
-    // Grammar cache (perf §19-1): the dlopen + query parse runs once per
+    // Grammar cache: the dlopen + query parse runs once per
     // language per process. `lang_name` is `'static` (borrowed from the
     // static registry), so it keys the map directly. Load *failures* are
-    // cached too (perf §22 D-P2): a failed dlopen is not transient, so
+    // cached too: a failed dlopen is not transient, so
     // re-running it per request just repeats the work before the same
     // `<pre>` fallback.
     let grammar = {
@@ -250,7 +249,7 @@ fn render_spans<'a>(
 /// bounded set — the caller falls back to the generic dotted form. The
 /// `&'static str` result means the common path (grammars emit exactly
 /// these names) allocates nothing per span, whereas the old
-/// `replace` + `format!` allocated twice per span (perf §19-2).
+/// `replace` + `format!` allocated twice per span.
 fn capture_to_class(capture: &str) -> Option<&'static str> {
     Some(match capture {
         "keyword" => "hl-keyword",
@@ -285,7 +284,7 @@ fn capture_to_class(capture: &str) -> Option<&'static str> {
 
 /// Appends `s` to `out`, escaping HTML metacharacters as it goes. The
 /// per-span escape previously allocated a fresh `String` and the
-/// `<span>` `format!` copied the escaped bytes again (perf §19-2).
+/// `<span>` `format!` copied the escaped bytes again.
 fn push_escaped(out: &mut String, s: &str) {
     for ch in s.chars() {
         match ch {

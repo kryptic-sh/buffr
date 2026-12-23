@@ -127,8 +127,8 @@ pub trait BrowserEngine: Send + Sync {
     /// pages this is the loopback `http://127.0.0.1:<port>/<token>/…`
     /// form, where [`Self::active_tab_live_url`] returns the user-facing
     /// `buffr://` override. View-source builds its `buffr-src:` target
-    /// from this so the private-network gate sees a real `http://` host
-    /// (audit §17-3). Backends without the display distinction fall back
+    /// from this so the private-network gate sees a real `http://` host.
+    /// Backends without the display distinction fall back
     /// to the live URL.
     fn active_tab_cef_url(&self) -> String {
         self.active_tab_live_url()

@@ -432,7 +432,7 @@ mod tests {
 
     #[test]
     fn multi_unit_char_text_detects_surrogate_pairs() {
-        // §11-16: an emoji is one char needing 2 UTF-16 units — the key
+        // An emoji is one char needing 2 UTF-16 units — the key
         // event channel cannot carry it and must fall back to text insert.
         assert_eq!(multi_unit_char_text(Some("😀")), Some("😀"));
         // Rare CJK outside the BMP.

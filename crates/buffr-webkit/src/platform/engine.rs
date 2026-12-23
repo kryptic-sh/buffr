@@ -1336,7 +1336,7 @@ impl BrowserEngine for WebKitEngine {
         };
         // WebKit keeps a single engine-wide hint session, so the emitting
         // tab's id is not consulted here (unlike the CEF host, which routes
-        // Ready to the tab that emitted it — §11-14).
+        // Ready to the tab that emitted it).
         let buffr_core::hint::TaggedHintEvent {
             browser_id: _,
             event,

@@ -313,7 +313,7 @@ impl Downloads {
     /// gate, `received_bytes`/`total_bytes` for the unchanged-bytes skip,
     /// `suggested_name` for the completion/failure notices. Hydrating the
     /// full 12-column row (5 Strings + a Timestamp per tick) just to read
-    /// these was the dominant cost of every in-flight tick (perf §14-6).
+    /// these was the dominant cost of every in-flight tick.
     pub fn tick_row_by_cef_id(
         &self,
         cef_id: u32,

@@ -924,7 +924,7 @@ fn main() -> Result<()> {
                     // (a hand-edited session must not drive script
                     // execution); `filter_entries` re-bases the saved
                     // active index onto the kept list so the user lands
-                    // on the tab they closed on (§20-2).
+                    // on the tab they closed on.
                     let (entries, active) = session::filter_entries(s.entries(), s.active, |u| {
                         if AppState::is_startup_navigation_safe(u) {
                             true
@@ -1327,8 +1327,8 @@ fn spawn_e2e_key_driver(proxy: EventLoopProxy<BuffrUserEvent>) {
 /// Restrict a profile directory to the owning user (0700). SQLite and
 /// CEF create files under it with the process umask (typically 0644),
 /// so the parent directory's 0700 is what keeps history, bookmarks,
-/// permissions, session and cache private from other local users
-/// (backlog §12 audit finding 4). No-op where the OS has no mode bits.
+/// permissions, session and cache private from other local users. No-op
+/// where the OS has no mode bits.
 #[cfg(unix)]
 fn restrict_dir(path: &std::path::Path) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -1345,7 +1345,7 @@ fn restrict_dir(_path: &std::path::Path) -> Result<()> {
 /// short-circuits (`cli::dispatch`, main.rs:412) run before
 /// `resolve_paths` (main.rs:441), so without this a first-ever
 /// `--import-bookmarks` / `--clear-*` would create the data dir
-/// world-readable (backlog §12 audit finding 4).
+/// world-readable.
 pub(crate) fn ensure_profile_data_dir(paths: &ProfilePaths) -> Result<()> {
     std::fs::create_dir_all(&paths.data).context("creating data dir")?;
     restrict_dir(&paths.data)
@@ -1712,7 +1712,7 @@ struct AppState {
     data_root: PathBuf,
     /// The private-mode tempdir, kept on `AppState` so the smoke-test
     /// exit path (which `_exit`s before the main shutdown sequence runs)
-    /// can drop it and remove `$TMPDIR/buffr-private-<pid>-*` (§9). `None`
+    /// can drop it and remove `$TMPDIR/buffr-private-<pid>-*`. `None`
     /// in normal mode.
     private_tmp: Option<TempDir>,
     modifiers: Modifiers,
@@ -2810,7 +2810,7 @@ impl AppState {
     /// different tab, is left as-is), mark the chrome dirty and request a
     /// redraw so the overlay paints this frame, and report that the caller
     /// must stop — a confirm is now, or already was, up, so falling through
-    /// to the close would skip the confirmation (§11-15, §20-3).
+    /// to the close would skip the confirmation.
     fn arm_pinned_close(&mut self, id: TabId) -> bool {
         if self.confirm_close_pinned.is_none() {
             self.confirm_close_pinned = Some(id);
@@ -2835,7 +2835,7 @@ impl AppState {
         };
         // `arm_pinned_close` blocks even when a confirmation for a
         // *different* tab is already pending — the old `is_none` guard
-        // fell through to an unconfirmed close in that case (§20-3).
+        // fell through to an unconfirmed close in that case.
         if let Some(t) = host.active_tab()
             && t.pinned
             && self.arm_pinned_close(t.id)
@@ -2981,7 +2981,7 @@ impl AppState {
     /// `classify_navigation`'s `DISALLOWED_NAV_SCHEMES`: `javascript:`
     /// and `data:` are never navigated from startup data, so a
     /// hand-edited `session.json` cannot drive script execution or
-    /// attacker-controlled content (audit §12-7). The one startup URL
+    /// attacker-controlled content. The one startup URL
     /// this does *not* cover is the homepage (`general.homepage` /
     /// `--homepage`): it is trusted config, and an initial navigation has
     /// no document for `javascript:` to run in.
@@ -4068,7 +4068,7 @@ impl AppState {
             //
             // Drop the private-mode tempdir first: `_exit` skips the
             // field's Drop, and without this `--private --smoke-test`
-            // leaked `$TMPDIR/buffr-private-<pid>-*` per run (§9).
+            // leaked `$TMPDIR/buffr-private-<pid>-*` per run.
             self.private_tmp.take();
             use std::io::Write;
             let _ = std::io::stderr().flush();
@@ -4837,9 +4837,9 @@ impl AppState {
         // Only the active tab's browser may drive the active tab's edit
         // state: a background or popup tab's Focus must not flip the active
         // tab into Insert (keystroke capture), and its Blur/Mutate/Selection
-        // must not touch the active tab's edit state or clipboard (backlog
-        // §11 item 1). Popup keystrokes are delivered directly via
-        // popup_osr_key_event, so popups never need this path.
+        // must not touch the active tab's edit state or clipboard. Popup
+        // keystrokes are delivered directly via popup_osr_key_event, so popups
+        // never need this path.
         let active_browser = self
             .active_engine_dyn()
             .and_then(|e| e.active_tab())
@@ -5202,7 +5202,7 @@ impl AppState {
         if let Some(host) = self.active_engine_dyn() {
             let mods = mods_to_cef(&self.modifiers);
             // A surrogate-pair character (emoji, rare CJK) cannot travel
-            // as a CHAR key event — insert it as text instead (§11-16).
+            // as a CHAR key event — insert it as text instead.
             if let Some(text) = multi_unit_char_text(event.text.as_deref()) {
                 self.insert_text_via_exec(text);
                 return true;
@@ -5234,7 +5234,7 @@ impl AppState {
     /// Needed for characters that cannot travel as a single UTF-16-unit
     /// CHAR key event: a surrogate pair (emoji, rare CJK) makes
     /// `resolve_char_unit` return 0, so the key-event path drops it, and
-    /// sending a lone unit renders as U+FFFD (finding §11-16). Inserting
+    /// sending a lone unit renders as U+FFFD. Inserting
     /// the text bypasses the key-event channel entirely.
     fn insert_text_via_exec(&self, text: &str) {
         let Some(engine) = self.active_engine_dyn() else {
@@ -6052,7 +6052,7 @@ mod tests {
 
     #[test]
     fn startup_navigation_safe_rejects_javascript_and_data() {
-        // §12-7: a hand-edited session.json or CLI arg must not be able
+        // A hand-edited session.json or CLI arg must not be able
         // to drive script execution via schemes every other entry point
         // already gates.
         assert!(!AppState::is_startup_navigation_safe("javascript:alert(1)"));

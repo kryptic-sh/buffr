@@ -167,7 +167,7 @@ mod tests {
     fn benchmark_and_site_local_ranges_are_non_public() {
         // RFC 2544 benchmarking (198.18.0.0/15) and the deprecated IPv6
         // site-local range (fec0::/10) were both previously classified
-        // public (§12-1 follow-up).
+        // public.
         for h in [
             "198.18.0.1",
             "198.18.255.255",

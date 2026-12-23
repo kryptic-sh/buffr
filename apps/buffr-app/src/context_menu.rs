@@ -86,7 +86,7 @@ pub(crate) struct ActiveContextMenu {
     /// change while it is open — so per-event hit-testing reuses this
     /// instead of re-cloning every label on each mouse move.
     entries: Vec<ContextMenuEntry>,
-    /// Panel width in DIPs, measured once from `entries` (perf §14-15).
+    /// Panel width in DIPs, measured once from `entries`.
     /// Per-mouse-move contains/hit_test reuse it instead of re-measuring
     /// every label with a glyph-lock lookup each.
     panel_w: u32,
@@ -192,9 +192,9 @@ impl ActiveContextMenu {
         let x = self.request.x;
         let y = self.request.y.clamp(0, win_h as i32);
 
-        // Panel width was already measured once when the menu opened
-        // (perf §14-15); reuse it here so `paint` doesn't re-walk every
-        // label per dirty frame (perf §22 C-P1).
+        // Panel width was already measured once when the menu opened;
+        // reuse it here so `paint` doesn't re-walk every label per dirty
+        // frame.
         let panel_w = self.panel_w;
         let panel_h = ContextMenuOverlay::preferred_height_for(&self.entries);
         ContextMenuOverlay {
@@ -643,7 +643,7 @@ impl AppState {
                     // A pinned tab is never closed silently: arm the
                     // confirmation — or block on one already pending
                     // (possibly for a different tab) — rather than fall
-                    // through to an unconfirmed close (§11-15).
+                    // through to an unconfirmed close.
                     if pinned && self.arm_pinned_close(id) {
                         return;
                     }
@@ -729,7 +729,7 @@ impl AppState {
     /// The tab is located by the id captured when the menu opened, never
     /// by the recorded slot — a background `window.open` or another close
     /// can shift indices while the menu is open, and acting on the slot
-    /// would fire against the wrong tab (review §10-7). The returned
+    /// would fire against the wrong tab. The returned
     /// index is the tab's *current* position, for the close-to-the-right
     /// arm.
     pub(crate) fn resolve_tab_target(
@@ -811,7 +811,7 @@ impl AppState {
 ///
 /// Used by [`AppState::resolve_tab_target`] so context-menu tab actions
 /// re-locate the clicked tab instead of trusting a slot index that may
-/// have shifted since the menu opened (review §10-7).
+/// have shifted since the menu opened.
 fn locate_tab_by_id(
     summaries: &[buffr_engine::TabSummary],
     id: u64,

@@ -84,9 +84,8 @@ buffr/
 ├── xtask/                  # cargo xtask: fetch-cef, packaging
 ├── fuzz/                   # EXCLUDED from the workspace (cargo-fuzz)
 ├── vendor/cef/             # downloaded CEF binaries (gitignored)
-├── docs/                   # backlog (site sources live in docs/site/)
-│   └── site/               # mdBook src — this file
-└── TODO.md                 # near-term task list
+└── docs/                   # backlog, plans, topic docs
+    └── site/               # mdBook src — this file
 ```
 
 `crates/buffr-webkit` (an experimental WPE WebKit backend) and `apps/buffr-poc`

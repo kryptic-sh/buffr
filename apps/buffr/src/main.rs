@@ -496,7 +496,7 @@ mod unix {
             install_signal_forwarding(Arc::clone(&child_pid_slot), Arc::clone(&shutdown_requested));
 
         loop {
-            // §11-7: a shutdown signal can land while we sleep the restart
+            // A shutdown signal can land while we sleep the restart
             // cooldown below; don't spawn a fresh child after the user
             // asked to quit. The handler stays armed (see
             // install_signal_forwarding), so a second signal is handled
@@ -887,7 +887,7 @@ mod unix {
                 }
             };
 
-            // §11-7: stay armed. The old single-shot handler unregistered
+            // Stay armed. The old single-shot handler unregistered
             // after the first signal, so a second Ctrl+C (e.g. while a
             // fresh child was up after a restart-cooldown signal) hit the
             // default disposition, killing the supervisor and orphaning

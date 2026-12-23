@@ -1,5 +1,5 @@
 // Pause every HTML media element in the document. Injected by the CEF
-// backend when a tab is closed but stashed for undo (backlog §11 item 4):
+// backend when a tab is closed but stashed for undo:
 // was_hidden(1) does not cut audio, and stopping the streams is what makes
 // CEF fire OnAudioStreamStopped so the audio-state indicator clears.
 (function () {

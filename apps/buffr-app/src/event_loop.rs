@@ -165,7 +165,7 @@ impl AppState {
                 if pass_through {
                     // A surrogate-pair character (emoji, rare CJK)
                     // cannot travel as a CHAR key event — insert it
-                    // as text instead (§11-16).
+                    // as text instead.
                     if let Some(text) = multi_unit_char_text(event.text.as_deref()) {
                         self.insert_text_via_exec(text);
                     } else if let Some(host) = self.active_engine_dyn() {
@@ -1077,7 +1077,7 @@ impl ApplicationHandler<BuffrUserEvent> for AppState {
                     // A pinned tab is never closed silently: arm the
                     // confirmation — or block on one already pending
                     // (possibly for a different tab) — rather than fall
-                    // through to an unconfirmed close (§11-15).
+                    // through to an unconfirmed close.
                     if pinned && self.arm_pinned_close(id) {
                         return;
                     }

@@ -519,7 +519,7 @@ fn fetch_and_render(url: &str, initiator_host: Option<&str>) -> String {
 
     let result = (|| -> Result<Vec<u8>, String> {
         // Shared agent (buffr_core::http): 10 s timeouts, buffr UA, and
-        // §16-2: never follow redirects — `validate_target` gates the URL it
+        // never follow redirects — `validate_target` gates the URL it
         // is given, and every hop after a 3xx would be fetched with no
         // re-validation, so a public origin could 302 into a
         // loopback/RFC1918 address. `max_redirects(0)` returns the 3xx as-is,
@@ -823,7 +823,7 @@ mod tests {
         );
     }
 
-    // ── §16-2: no redirect following ─────────────────────────────────────
+    // ── no redirect following ────────────────────────────────────────────
 
     /// Serve one canned HTTP response on an ephemeral loopback port.
     struct OneShotServer {

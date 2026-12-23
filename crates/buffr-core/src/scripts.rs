@@ -73,8 +73,7 @@ pub const MEDIA_PROBE_INIT_JS: &str = include_str!("../assets/media_probe_init.j
 pub const MEDIA_PROBE_POLL_JS_TEMPLATE: &str = include_str!("../assets/media_probe_poll.js");
 
 /// Pause every media element in the document. Injected when a tab is
-/// closed but stashed for undo — `was_hidden(1)` does not cut audio
-/// (backlog §11 item 4).
+/// closed but stashed for undo — `was_hidden(1)` does not cut audio.
 pub const PAUSE_MEDIA_JS: &str = include_str!("../assets/pause_media.js");
 
 #[cfg(test)]

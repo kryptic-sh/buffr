@@ -52,7 +52,7 @@ use package_meta::{PackageMeta, Syntax, fill};
 
 const DEFAULT_CDN: &str = "https://cef-builds.spotifycdn.com";
 
-/// Per-phase timeouts for CEF downloads (hardening §22): the default
+/// Per-phase timeouts for CEF downloads: the default
 /// ureq agent has no timeouts at all, so a hung CDN stalls CI until the
 /// runner timeout. Per-phase, not global: the archive runs to hundreds of
 /// MiB and a slow-but-alive connection must be allowed to finish. ureq's
@@ -418,8 +418,8 @@ fn workspace_root() -> Result<PathBuf> {
 
 /// Cap on the downloaded CEF archive. The real minimal builds are a few
 /// hundred MiB; anything beyond 1 GiB is a hostile or broken CDN response,
-/// not a legitimate archive. Bound the disk use of `fetch-cef` (audit
-/// §12-12: the download path was previously unbounded).
+/// not a legitimate archive. Bound the disk use of `fetch-cef`; the
+/// download path was previously unbounded.
 const MAX_CEF_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024; // 1 GiB
 
 /// Cap on the total uncompressed size of an extracted CEF tree. The real
@@ -642,7 +642,7 @@ fn extract_tar(reader: impl Read, archive: &Path, dest: &Path) -> Result<()> {
     let mut tar = tar::Archive::new(reader);
     // Total uncompressed bytes across all entries. A hostile archive can
     // claim an enormous size in an entry header; bail before writing
-    // anything so a decompression bomb can't fill the disk (audit §12-12).
+    // anything so a decompression bomb can't fill the disk.
     let mut total_bytes: u64 = 0;
     for entry in tar.entries()? {
         let mut entry = entry?;

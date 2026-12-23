@@ -38,7 +38,7 @@ fn lock_ignore_poison<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T
 /// A page can rewrite `document.title` with fresh exotic characters a
 /// few times a second, feeding never-before-seen glyphs into the cache
 /// at up to 60 fps — unbounded growth would reach hundreds of MB over
-/// a long session (audit §22 C-A1). The glyphs actually visible in one
+/// a long session. The glyphs actually visible in one
 /// frame are few (truncated titles/URLs), so evicting the whole cache
 /// when it outgrows this bound is cheap: misses simply re-rasterize.
 const GLYPH_CACHE_CAP: usize = 4096;

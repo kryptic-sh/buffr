@@ -410,7 +410,7 @@ pub enum HintConsoleEvent {
 /// A hint event tagged with the browser that emitted it. The handler
 /// knows which browser a console line came from and attaches it here so
 /// the drain can apply the event to that tab even after the user has
-/// switched away (§11-14) — a single-slot untagged sink misrouted one
+/// switched away — a single-slot untagged sink misrouted one
 /// tab's `Ready` to whatever tab happened to be active at drain time.
 #[derive(Debug)]
 pub struct TaggedHintEvent {
@@ -931,7 +931,7 @@ mod tests {
 
     #[test]
     fn hint_sink_round_trips_the_browser_tag() {
-        // The §11-14 fix rides on the tag surviving push → take; the
+        // The routing fix rides on the tag surviving push → take; the
         // host-side routing to the emitting tab is the other half.
         let sink = new_hint_event_sink();
         let event = HintConsoleEvent::Ready {

@@ -60,9 +60,9 @@ use buffr_core::favicon::{FaviconEnabled, FaviconSink, FaviconUpdate, favicon_is
 
 /// True when `url` targets the internal server — directly, or via the
 /// `buffr-src:` wrapper "View Page Source" puts around the loopback URL.
-/// Recording either form would persist the per-launch auth token to disk
-/// (§12-9, §20-1); the wrapper is stripped before comparing because
-/// `buffr-src` is not in the default `skip_schemes`.
+/// Recording either form would persist the per-launch auth token to disk;
+/// the wrapper is stripped before comparing because `buffr-src` is not in
+/// the default `skip_schemes`.
 fn is_internal_url(url: &str, prefix: &str) -> bool {
     url.strip_prefix("buffr-src:")
         .unwrap_or(url)
@@ -400,7 +400,7 @@ wrap_life_span_handler! {
             }
             // The popup's page/hint console nonces die with it — forgetting
             // them keeps the table from accumulating one ~128-byte entry per
-            // popup ever opened (§9 hardening).
+            // popup ever opened.
             self.console_nonces.forget(browser_id);
             tracing::debug!(browser_id, "on_before_close: popup browser deregistered");
         }
@@ -501,7 +501,7 @@ wrap_client! {
         main_osr_view: SharedOsrViewState,
         // URL prefix of the internal-server pages (`http://127.0.0.1:<port>/<token>/`),
         // so the load handler can keep them out of history — recording the
-        // raw URL would persist the per-launch auth token (§12-9).
+        // raw URL would persist the per-launch auth token.
         internal_url_prefix: Option<String>,
     }
 
@@ -645,7 +645,7 @@ wrap_load_handler! {
         console_nonces: ConsoleNonces,
         // URL prefix of the internal-server pages; visits under it are
         // kept out of history so the per-launch auth token is never
-        // persisted (§12-9).
+        // persisted.
         internal_url_prefix: Option<String>,
     }
 
@@ -723,9 +723,9 @@ wrap_load_handler! {
                 .and_then(|id| self.pending_transitions.lock().ok()?.remove(&id))
                 .unwrap_or(Transition::Link);
             // Keep internal-server pages out of history: recording the raw
-            // URL would persist the per-launch auth token to disk (§12-9).
-            // "View Page Source" wraps the loopback URL in `buffr-src:`
-            // (§20-1), so strip that wrapper before the prefix check.
+            // URL would persist the per-launch auth token to disk.
+            // "View Page Source" wraps the loopback URL in `buffr-src:`,
+            // so strip that wrapper before the prefix check.
             let is_internal = self
                 .internal_url_prefix
                 .as_deref()
@@ -1464,7 +1464,7 @@ wrap_download_handler! {
             // Skip the write when nothing changed since the last tick —
             // CEF re-emits OnDownloadUpdated periodically for the whole
             // life of the download, and the common tick reports the same
-            // byte counts (perf §14-6: one autocommit WAL write per tick
+            // byte counts (without this, one autocommit WAL write per tick
             // even when the row is unchanged).
             if received_u == row.received_bytes && total_u == row.total_bytes {
                 return;
@@ -1989,7 +1989,7 @@ mod tests {
     #[test]
     fn is_internal_url_matches_buffr_src_wrapper() {
         // "View Page Source" on an internal page wraps the loopback URL in
-        // the buffr-src: scheme (§20-1); the token must not reach history
+        // the buffr-src: scheme; the token must not reach history
         // through that path either.
         let prefix = "http://127.0.0.1:41235/abc123def/";
         assert!(is_internal_url(

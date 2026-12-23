@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn out_of_range_port_falls_back_to_search() {
-        // §11-12: `localhost:99999` used to resolve to
+        // `localhost:99999` used to resolve to
         // `https://localhost:99999`, which `url::Url::parse` rejects and
         // the navigation silently no-opped. It must be treated as a search
         // instead of emitting an unparseable URL.

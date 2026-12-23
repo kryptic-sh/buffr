@@ -102,7 +102,7 @@ fn fetch_image_bytes(url: &str) -> Result<Vec<u8>, String> {
 
 /// Build the ureq agent used for image fetches.
 ///
-/// `.max_redirects(0)` is load-bearing (§17-1): `check_fetch_host` clears
+/// `.max_redirects(0)` is load-bearing: `check_fetch_host` clears
 /// only the URL it is given, so a hostile origin could 302 a public URL
 /// into a loopback or RFC1918 address. A 3xx is returned as-is instead of
 /// being followed.
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn agent_does_not_follow_redirects() {
-        // §17-1: the host guard clears only the original URL; a 302 hop
+        // The host guard clears only the original URL; a 302 hop
         // must never be fetched. The agent returns the 3xx as-is.
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();

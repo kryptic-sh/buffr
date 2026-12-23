@@ -271,8 +271,7 @@ pub fn parse_payload(json: &str) -> Result<EditConsoleEvent, ParseError> {
 ///
 /// The id is known only to the handler (the wire format never carries it);
 /// the apps-layer drain drops events whose browser is not the active tab's
-/// so a background or popup tab cannot drive the active tab's edit state
-/// (backlog §11 item 1).
+/// so a background or popup tab cannot drive the active tab's edit state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TaggedEditEvent {
     pub browser_id: i32,

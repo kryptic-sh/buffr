@@ -138,7 +138,7 @@ fn merge_navigation_url(current: &str, incoming: &str) -> Option<String> {
 /// removed: the active tab shifts down by one when the closed tab sat
 /// before it, otherwise the index is unchanged. This is what keeps
 /// `set_active_index`'s hide-previous guard seeing the real active tab
-/// (backlog §10 item 1 — closing a tab left of the active one used to
+/// (closing a tab left of the active one used to
 /// leave the old active browser running as if foregrounded).
 fn active_after_close(active: Option<usize>, removed_idx: usize) -> Option<usize> {
     match active {
@@ -1327,7 +1327,7 @@ impl BrowserHost {
             self.osr_view.clone(),
             // Prefix of the internal-server pages, so the load handler can
             // keep their URLs (which embed the per-launch auth token) out of
-            // history (§12-9).
+            // history.
             self.internal_server
                 .lock()
                 .ok()
@@ -1678,7 +1678,7 @@ impl BrowserHost {
             if let Some(host) = removed.browser.host() {
                 host.was_hidden(1);
                 host.set_focus(0);
-                // §11-4: a closed tab must not keep playing. was_hidden(1)
+                // A closed tab must not keep playing. was_hidden(1)
                 // does not cut audio (see osr_sleep's audio note), so pause
                 // every media element — that stops the CEF audio stream,
                 // clearing any_audio_active and the statusline indicator —
@@ -2297,7 +2297,7 @@ impl BrowserHost {
                 // currently active one — the user may have switched tabs
                 // before the Ready event round-tripped through the CEF
                 // message loop, and the old single-slot drain then applied
-                // one tab's hints to whatever tab was active (§11-14).
+                // one tab's hints to whatever tab was active.
                 let Ok(mut tabs) = self.tabs.lock() else {
                     return false;
                 };
@@ -3917,11 +3917,11 @@ mod tests {
         assert_eq!((from, to), (1, 4));
     }
 
-    // ── backlog §10 item 1: active-index fixup after a close ──────────────
+    // ── active-index fixup after a close ──────────────────────────────────
 
     #[test]
     fn active_after_close_shifts_down_when_closing_left_of_active() {
-        // The §10-1 repro: [A,B,C] active=Some(2), close_index(0) → list is
+        // The repro: [A,B,C] active=Some(2), close_index(0) → list is
         // [B,C] but the stored index used to stay Some(2), so the
         // hide-previous guard `prev < tabs.len()` (`2 < 2`) never fired and
         // the old active browser kept running as if foregrounded.

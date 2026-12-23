@@ -5,8 +5,9 @@ shadow_open.html	insert	focusin retargets to the shadow host
 # KNOWN GAP, not a desired behaviour. composedPath() stops at a closed
 # shadow root by design and element.shadowRoot is null from outside, so an
 # injected content script cannot see the focused input. Fixing it needs a
-# document-start hook to record roots as they are created -- backlog E2.
-shadow_closed.html	normal	closed shadow root is opaque to injection (backlog E2)
+# document-start hook to record roots as they are created --
+# docs/backlog/closed-shadow-roots.md.
+shadow_closed.html	normal	closed shadow root is opaque to injection (docs/backlog/closed-shadow-roots.md)
 shadow_nested.html	insert	two shadow boundaries deep
 shadow_delegates_focus.html	insert	delegatesFocus puts the host in activeElement
 async_focus.html	insert	focus 600ms later, long after load
