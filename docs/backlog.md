@@ -29,6 +29,42 @@ whose inputs changed, judged from the PR's changed files. Not started.
   and any release job's `needs` must tolerate it; one summary job to require is
   the usual answer.
 
+## Idea: a from-scratch Rust browser engine (raised by the owner, 2026-12-23)
+
+For later, not started and not scheduled: the owner wants to build a browser
+engine in Rust from scratch, driven by the shared browser and JavaScript test
+suites. buffr stays on CEF meanwhile. Everything below comes from discussion,
+not from a prototype or a measurement; re-check each project's state first.
+
+- **Test suites as the scoreboard, in three layers:**
+  1. Test262 for the JavaScript language.
+  2. A chosen subset of web-platform-tests (WPT), ordered by what real sites use
+     (Chrome's feature usage stats on chromestatus.com, the Interop project's
+     focus areas). A full pass is the wrong target: no browser has one, and
+     subtests are not weighted by importance.
+  3. Our own real-site suite: record popular sites, replay them in Chromium and
+     in the new engine, and compare layout, console errors and screenshots. This
+     is the layer that measures "works on 99% of websites".
+- **What the suites do not cover:** speed, memory use, long-run stability,
+  sandboxing and site isolation, user-agent sniffing, bot checks, and DRM
+  (Widevine is proprietary and licensed).
+- **Possible first target:** documents (articles, docs, wikis) with little or no
+  JavaScript, with buffr handing heavier pages to CEF.
+- **Decide early:** how the DOM is stored. An arena with node IDs is the usual
+  answer in Rust, but it has to fit the JavaScript engine's garbage collector.
+- **Open, the owner's call:**
+  - Write everything, or write the DOM, layout and glue on existing crates
+    (`html5ever`, Stylo, `parley`, `vello`/`wgpu`, `rustls`). The second is much
+    faster to something usable; Blitz is built roughly this way.
+  - JavaScript: Boa is pure Rust but an interpreter, far slower than V8 on heavy
+    sites; SpiderMonkey, V8 and JavaScriptCore are fast but C++; our own engine
+    is a long project in itself.
+  - Whether it lives in this repository or its own.
+- **Considered:** porting Chromium to Rust (advised against: tens of millions of
+  lines that change daily), and building on Servo (the shorter path, but the
+  owner prefers from scratch). Running `servoshell` on everyday sites is still a
+  cheap way to see how far an existing Rust engine gets.
+
 ## Stale docs and comments
 
 Found by reading, not fixed:
