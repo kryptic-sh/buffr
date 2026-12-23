@@ -9,6 +9,55 @@ Grouped by what is actually blocking them.
 
 ---
 
+## Write a refactor plan: file sizes, seams and names (asked by the owner, 2026-12-23)
+
+`AGENTS.md` now carries the org-wide rules on file size, seams, splitting and
+naming. Write the plan that brings this repo in line with them, as
+`docs/plan/NN-file-splits.md`, listed in `docs/plan/00-index.md` (neither exists
+yet). No split starts before the plan is reviewed.
+
+Past the limits (over 1,500 production or 3,000 test lines), measured at
+`6e1a001` with inline `#[cfg(test)]` modules counted as tests:
+
+| File                                          | Production | Tests |
+| --------------------------------------------- | ---------- | ----- |
+| `apps/buffr-app/src/main.rs`                  | 6,023      | 1,800 |
+| `crates/buffr-webkit/src/platform/runtime.rs` | 4,800      | 195   |
+| `crates/buffr-cef/src/host.rs`                | 3,617      | 340   |
+| `xtask/src/main.rs`                           | 2,542      | 1,190 |
+| `apps/buffr-app/src/event_loop.rs`            | 2,157      | 0     |
+| `crates/buffr-cef/src/handlers.rs`            | 1,882      | 252   |
+| `crates/buffr-webkit/src/platform/engine.rs`  | 1,716      | 387   |
+| `apps/buffr/src/main.rs`                      | 1,705      | 67    |
+| `apps/buffr-app/src/render.rs`                | 1,652      | 199   |
+
+Between 1,000 and 1,500 production lines, to check for a second responsibility:
+`crates/buffr-webkit/src/platform/worker.rs` (1,224),
+`crates/buffr-webkit/csrc/wpe_subclasses.c` (1,140 lines, hand-written),
+`crates/buffr-config/src/lib.rs` (1,008).
+
+The plan needs:
+
+- **Seams.** Read each file whole and list its responsibilities; name each new
+  module for what it owns. The line counts say where to look, not where to cut.
+- **Long functions** that need cutting at their steps, whatever their file's
+  size (not measured yet).
+- **Names** that break the naming rules, listed from a read of the config keys,
+  environment variables, CLI flags, constants, tests and modules (not checked
+  yet). Existing names that break the rules are renamed too, each in a commit of
+  its own.
+- **Order:** one slice per file, set against the branches that touch the same
+  files and against the crcbl move under "Dependencies", which replaces much of
+  `buffr-app`'s windowing and rendering code.
+- **`main.rs`** of `buffr-app` is partly split already: section 5, "`main.rs`
+  decomposition", has the method groups still to move and the `crate::*` globs
+  to narrow. Its line counts are older than the table above.
+- **`buffr-webkit`** is outside the workspace and no CI job compiles it, so a
+  move there needs a build on a machine with WPE WebKit.
+- **`xtask/src/main.rs`** is hashed by the CEF cache keys in
+  `.github/workflows/ci.yml`; moving `fetch_cef` or `CEF_VERSION_PREFIX` out of
+  it must move the keys too.
+
 ## Scope PR CI runs to the jobs a change needs (asked by the owner, 2026-11-28)
 
 A pull request runs every CI job, whatever files it touches. Run only the jobs
@@ -28,6 +77,24 @@ whose inputs changed, judged from the PR's changed files. Not started.
   silently, and since a job skipped by `if:` reports as skipped, required checks
   and any release job's `needs` must tolerate it; one summary job to require is
   the usual answer.
+
+## Stale docs and comments
+
+Found by reading, not fixed:
+
+- `tests/e2e/pages/README.md` describes a `buffr-app --e2e-script` harness;
+  nothing else names that flag. It also points to a `tests/e2e/README.md` that
+  does not exist.
+- `docs/site/dev.md` says to re-run `cargo xtask fetch-cef` after a `cef` bump
+  without deleting `vendor/cef/<platform>/` first, and a populated directory is
+  skipped.
+- The layout tree in `docs/site/dev.md` lists a `TODO.md` that does not exist.
+- The module docs of `xtask/src/main.rs` say `fetch-cef` takes CEF 147 by
+  default; `CEF_VERSION_PREFIX` says otherwise.
+- The pre-push commands under "Contributing" in `README.md` lack `--workspace`.
+- `rustfmt.toml` sets edition 2021; the workspace is on 2024.
+- The `wayr` and `bridge` feature comments in `crates/buffr-modal/Cargo.toml`
+  say `buffr-app` enables `wayr` on Linux; it enables only `bridge`.
 
 ## Dependencies
 
