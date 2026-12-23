@@ -9,55 +9,6 @@ Grouped by what is actually blocking them.
 
 ---
 
-## Write a refactor plan: file sizes, seams and names (asked by the owner, 2026-12-23)
-
-`AGENTS.md` now carries the org-wide rules on file size, seams, splitting and
-naming. Write the plan that brings this repo in line with them, as
-`docs/plan/NN-file-splits.md`, listed in `docs/plan/00-index.md` (neither exists
-yet). No split starts before the plan is reviewed.
-
-Past the limits (over 1,500 production or 3,000 test lines), measured at
-`6e1a001` with inline `#[cfg(test)]` modules counted as tests:
-
-| File                                          | Production | Tests |
-| --------------------------------------------- | ---------- | ----- |
-| `apps/buffr-app/src/main.rs`                  | 6,023      | 1,800 |
-| `crates/buffr-webkit/src/platform/runtime.rs` | 4,800      | 195   |
-| `crates/buffr-cef/src/host.rs`                | 3,617      | 340   |
-| `xtask/src/main.rs`                           | 2,542      | 1,190 |
-| `apps/buffr-app/src/event_loop.rs`            | 2,157      | 0     |
-| `crates/buffr-cef/src/handlers.rs`            | 1,882      | 252   |
-| `crates/buffr-webkit/src/platform/engine.rs`  | 1,716      | 387   |
-| `apps/buffr/src/main.rs`                      | 1,705      | 67    |
-| `apps/buffr-app/src/render.rs`                | 1,652      | 199   |
-
-Between 1,000 and 1,500 production lines, to check for a second responsibility:
-`crates/buffr-webkit/src/platform/worker.rs` (1,224),
-`crates/buffr-webkit/csrc/wpe_subclasses.c` (1,140 lines, hand-written),
-`crates/buffr-config/src/lib.rs` (1,008).
-
-The plan needs:
-
-- **Seams.** Read each file whole and list its responsibilities; name each new
-  module for what it owns. The line counts say where to look, not where to cut.
-- **Long functions** that need cutting at their steps, whatever their file's
-  size (not measured yet).
-- **Names** that break the naming rules, listed from a read of the config keys,
-  environment variables, CLI flags, constants, tests and modules (not checked
-  yet). Existing names that break the rules are renamed too, each in a commit of
-  its own.
-- **Order:** one slice per file, set against the branches that touch the same
-  files and against the crcbl move under "Dependencies", which replaces much of
-  `buffr-app`'s windowing and rendering code.
-- **`main.rs`** of `buffr-app` is partly split already: section 5, "`main.rs`
-  decomposition", has the method groups still to move and the `crate::*` globs
-  to narrow. Its line counts are older than the table above.
-- **`buffr-webkit`** is outside the workspace and no CI job compiles it, so a
-  move there needs a build on a machine with WPE WebKit.
-- **`xtask/src/main.rs`** is hashed by the CEF cache keys in
-  `.github/workflows/ci.yml`; moving `fetch_cef` or `CEF_VERSION_PREFIX` out of
-  it must move the keys too.
-
 ## Scope PR CI runs to the jobs a change needs (asked by the owner, 2026-11-28)
 
 A pull request runs every CI job, whatever files it touches. Run only the jobs
@@ -95,6 +46,53 @@ Found by reading, not fixed:
 - `rustfmt.toml` sets edition 2021; the workspace is on 2024.
 - The `wayr` and `bridge` feature comments in `crates/buffr-modal/Cargo.toml`
   say `buffr-app` enables `wayr` on Linux; it enables only `bridge`.
+- The module doc of `buffr-cef`'s `handlers.rs` lists three handlers through
+  `make_load_handler` and two sister functions, which do not exist.
+- `buffr-cef`'s `host.rs` docs still describe a windowed mode and a softbuffer
+  compositor.
+- The module doc of `buffr-webkit`'s `runtime.rs` says tabs fail to open until
+  the GObject subclasses land, and comments by the signal wiring say TLS errors
+  are auto-allowed, which `on_load_failed_with_tls_errors` does not do.
+- `crates/buffr-webkit/Cargo.toml` puts `wpe_subclasses.c` under
+  `src/platform/`; it is in `csrc/`.
+
+## Bugs found while reading for the refactor plan (2026-12-23)
+
+All found by reading the code. None was reproduced by running it.
+
+- **CEF tabs never get a title or load progress.** Released: v0.15.0 has it for
+  every user, and the fields have been unset since `708ba1e`. `create_browser`
+  builds `Tab` with `title: None`, `progress: 1.0` and `is_loading: false`, and
+  nothing in `buffr-cef` assigns them afterwards. `on_title_change` sends popup
+  titles to their window and writes other titles only to history. So
+  `display_title` falls back to the URL in the tab strip, the progress bar never
+  shows, and `TabSummary::is_loading` is always false. (The loading animation is
+  separate and works from `loading_busy`.)
+- **A config that fails to load is replaced by defaults** (needs a decision).
+  `main` logs a warning and uses `Config::default()`, so one bad value drops the
+  keymap, `privacy.clear_on_exit` and everything else the user set.
+- **webkit popup queue is cast to the wrong type (undefined behaviour).**
+  `TabEntry::new` passes `Arc::into_raw` of a `PopupQueue`, whose items are
+  `PopupTarget`, to the `create` signal. `on_create` and `drop_popup_queue_arc`
+  cast it to a `Mutex<VecDeque<String>>`, so a `window.open` or
+  `target="_blank"` pushes a `String` into the queue. Only `apps/buffr-poc` uses
+  the crate. Fix: cast to the queue's own type and push a `PopupTarget` with its
+  focus.
+- **webkit script-message handlers trust any frame.**
+  `on_favicon_script_message` fetches whatever URL the page posts, with
+  `ureq::get` on a new thread, with no timeout and no scheme or host check (only
+  a size cap), so a page can make buffr request private addresses. The
+  `buffrClipboard` handler sets the system clipboard from any posted message,
+  with no gesture. Related to §12-2, which is the CEF edit bridge.
+- **Popups of a second engine instance get no window** (multi-engine configs
+  only). `resumed` takes `popup_create_sink` and `popup_close_sink` from the
+  first instance only, and its comment says the sinks are shared, but each
+  `BrowserHost` makes its own. Popup input, resize, close, URL and title also go
+  to `active_engine_dyn`, so after `:engine` they reach the wrong host.
+- **The Windows supervisor passes stale variables to the browser.**
+  `build_environment_block` starts from `vars_os` and only adds, so an inherited
+  `BUFFR_SUPERVISOR_PIPE` or `BUFFR_SUPERVISOR_CLEAN_FLAG` survives when the
+  supervisor sets none. The Unix path removes them.
 
 ## Dependencies
 
@@ -347,46 +345,8 @@ rediscovered as findings.
 
 ## 5. `main.rs` decomposition — partly done
 
-`apps/buffr-app/src/main.rs` was 11,628 lines. Seven slices took it to 6,994,
-each a separate commit verified with `cargo fmt --all`,
-`cargo clippy --all-targets -- -D warnings`, `cargo test --workspace` (1072
-passed, 0 failed throughout) and a diff against the previous commit proving the
-move was pure. CI is green on the result (`e374b37`). The C1–C5 fixes have since
-grown it back to 7,301, which is the number to beat. The 2026-08-04 perf pass
-grew it further with the paint-path and tick changes; the extraction target
-still stands.
-
-Extracted so far: `cli` (the clap `Cli`, dispatch, and every `run_*`
-subcommand), `cef_translate`, `chrome_paint`, `paint_policy`, `event_loop`,
-`context_menu`.
-
-**Still in `main.rs`:** `AppState` and its main `impl` (~4,000 lines), plus
-`mod tests` (1,556). The remaining method groups are _interleaved_ in source
-order rather than contiguous, so each needs a commit that gathers scattered
-methods instead of cutting a range. The natural groups:
-
-| Group                 | Representative methods                                                         |
-| --------------------- | ------------------------------------------------------------------------------ |
-| Overlay / omnibar     | `open_omnibar`, `refresh_overlay_suggestions`, `dispatch_command`, `apply_set` |
-| Hint mode             | `hint_mode_handle_key`, `handle_hint_action`, `exit_hint_mode`                 |
-| Edit mode             | `drain_edit_focus_events`, `expire_pending_blur`, `edit_mode_handle_key`       |
-| Permissions / confirm | `sync_permissions_prompt`, `resolve_permission`, `confirm_handle_key`          |
-| Popup windows         | `paint_popup_window`, `handle_popup_window_event`                              |
-| Chrome painting       | `paint_chrome_with`, `paint_chrome_inner`, `resync_cef_rect`                   |
-
-- **Two modules use a `crate::*` glob** rather than explicit imports:
-  `event_loop` and `context_menu`. Deliberate and noted in both module docs —
-  they reach most of the crate root while `AppState` still lives there. **Narrow
-  both once `AppState` moves out**; leaving the globs is how a module boundary
-  quietly stops meaning anything.
-- **`mod tests` should follow its subjects.** It still tests functions that now
-  live in `paint_policy`, `cef_translate` and `chrome_paint`, reaching them
-  through `use super::*`. Splitting each module's tests into that module is
-  mechanical but was deliberately deferred so the moves stayed reviewable.
-- **`wayr_key_to_planned` keeps a stale prefix.** The `wayr_`/`_to_winit`
-  prefixes were dropped from the `cef_translate` functions (both backends now
-  sit behind `windowing`), but this one is a method on `AppState` and was out of
-  that slice's scope. Rename when the edit-mode group moves.
+The method groups still to move, the `crate::*` globs to narrow and the
+`wayr_key_to_planned` name are in [the refactor plan](plan/01-refactor.md).
 
 ---
 

@@ -3,8 +3,7 @@
 buffr is a vim-inspired browser built on CEF, shipped for Linux (Wayland only),
 macOS and Windows; see [README.md](README.md) and
 [docs/site/dev.md](docs/site/dev.md). Open work is in
-[docs/backlog.md](docs/backlog.md); plans go in `docs/plan/`, which does not
-exist until one is written.
+[docs/backlog.md](docs/backlog.md); plans go in `docs/plan/`.
 
 <!-- org-rules:start -->
 <!-- This block comes from kryptic-sh/template: edit it there, not here. -->
