@@ -26,13 +26,12 @@ env:
 # for hours. A newer push to main cancels the bump commit's run too, so push
 # nothing to main between a release's bump commit and its tag. A tag push is
 # the release and must finish, and a workflow_dispatch is started by hand, so
-# both keep their own group per ref and sha and are never cancelled.
+# each gets a group of its own (the run id) and is never cancelled.
 concurrency:
   group: >-
     ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
     github.event.pull_request.number || (github.event_name == 'push' &&
-    github.ref_type == 'branch' && github.ref) || format('{0}-{1}',
-    github.ref, github.sha) }}
+    github.ref_type == 'branch' && github.ref) || github.run_id }}
   cancel-in-progress: >-
     ${{ github.event_name == 'pull_request' || (github.event_name == 'push' &&
     github.ref_type == 'branch') }}
@@ -1243,6 +1242,8 @@ jobs:
     # version check below cannot pass on a branch. The jobs that need this one
     # are skipped with it.
     if: startsWith(github.ref, 'refs/tags/v')
+    # One at a time per tag: a manual run on the tag waits for the tag's own.
+    concurrency: release-${{ github.ref }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

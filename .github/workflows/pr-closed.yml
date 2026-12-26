@@ -15,7 +15,7 @@ jobs:
         # branch after a merge) or github.workflow (this workflow's name) here.
         group:
           - ci-CI-${{ github.event.pull_request.number }}
-          - pages-refs/pull/${{ github.event.pull_request.number }}/merge
+          - pages-Pages-${{ github.event.pull_request.number }}
     uses: kryptic-sh/actions/.github/workflows/cancel-closed-pr.yml@6470e9e07cc476a83014ab07e2bdaf4140f7da29 # v0.10.0
     with:
       group: ${{ matrix.group }}

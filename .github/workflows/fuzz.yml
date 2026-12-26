@@ -5,10 +5,7 @@ on:
     - cron: '0 4 * * *'
   workflow_dispatch:
 
-# A manual dispatch must not kill a scheduled run.
-concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
+# No concurrency group: nightly and manual runs never replace each other.
 
 permissions:
   contents: read
