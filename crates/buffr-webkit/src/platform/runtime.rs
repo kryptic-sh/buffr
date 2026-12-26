@@ -1444,7 +1444,10 @@ unsafe extern "C" fn on_clipboard_paste_scheme_request(
             }
         }
     };
-    if !page_uri.as_deref().is_some_and(|u| u.starts_with("buffr://")) {
+    if !page_uri
+        .as_deref()
+        .is_some_and(|u| u.starts_with("buffr://"))
+    {
         tracing::warn!(
             "webkit: buffr-clipboard read denied — requesting page {:?} is not a buffr:// internal page",
             page_uri

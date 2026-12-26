@@ -20,13 +20,9 @@
 //!   two-window symptom from the winit-based buffr-app.
 
 use anyhow::Context;
-use buffr_engine::{
-    Backend, BackendOpenOptions, BrowserEngine, EngineId, WaylandNativeHandles,
-};
+use buffr_engine::{Backend, BackendOpenOptions, BrowserEngine, EngineId, WaylandNativeHandles};
 use std::sync::Arc;
-use wayr::{
-    ApplicationHandler, EventLoop, Size, Surface, SurfaceId, Toplevel, WindowEvent,
-};
+use wayr::{ApplicationHandler, EventLoop, Size, Surface, SurfaceId, Toplevel, WindowEvent};
 
 /// Render plumbing for the chrome (parent wl_surface). Holds the
 /// wgpu pieces that need to live as long as the surface they were
@@ -40,9 +36,7 @@ struct Chrome {
 
 impl Chrome {
     fn new(window: &Toplevel, event_loop: &EventLoop) -> anyhow::Result<Self> {
-        use raw_window_handle::{
-            DisplayHandle, HasDisplayHandle, HasWindowHandle, WindowHandle,
-        };
+        use raw_window_handle::{DisplayHandle, HasDisplayHandle, HasWindowHandle, WindowHandle};
 
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
@@ -69,22 +63,19 @@ impl Chrome {
             instance.create_surface_unsafe(target)?
         };
 
-        let adapter = pollster::block_on(instance.request_adapter(
-            &wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::LowPower,
-                compatible_surface: Some(&surface),
-                ..Default::default()
-            },
-        ))
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            compatible_surface: Some(&surface),
+            ..Default::default()
+        }))
         .context("no wgpu adapter")?;
         tracing::info!(adapter = ?adapter.get_info().name, "wgpu adapter");
 
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("buffr-poc chrome device"),
                 ..Default::default()
-            },
-        ))?;
+            }))?;
 
         let initial = window.size();
         let initial_w = initial.width.max(1);
@@ -317,12 +308,9 @@ impl ApplicationHandler for App {
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| {
-                    tracing_subscriber::EnvFilter::new(
-                        "info,buffr_webkit=debug,wayr=debug",
-                    )
-                }),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+                tracing_subscriber::EnvFilter::new("info,buffr_webkit=debug,wayr=debug")
+            }),
         )
         .init();
 
