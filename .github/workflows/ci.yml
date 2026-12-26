@@ -27,14 +27,16 @@ env:
 # nothing to main between a release's bump commit and its tag. A tag push is
 # the release and must finish, and a workflow_dispatch is started by hand, so
 # each gets a group of its own (the run id) and is never cancelled.
+# Re-running a push's run by hand counts as a manual run.
 concurrency:
   group: >-
     ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
     github.event.pull_request.number || (github.event_name == 'push' &&
-    github.ref_type == 'branch' && github.ref) || github.run_id }}
+    github.ref_type == 'branch' && github.run_attempt == 1 && github.ref) ||
+    github.run_id }}
   cancel-in-progress: >-
     ${{ github.event_name == 'pull_request' || (github.event_name == 'push' &&
-    github.ref_type == 'branch') }}
+    github.ref_type == 'branch' && github.run_attempt == 1) }}
 
 jobs:
   # The checks are one job per OS, because macOS runners are scarce and a job
@@ -1242,8 +1244,11 @@ jobs:
     # version check below cannot pass on a branch. The jobs that need this one
     # are skipped with it.
     if: startsWith(github.ref, 'refs/tags/v')
-    # One at a time per tag: a manual run on the tag waits for the tag's own.
-    concurrency: release-${{ github.ref }}
+    # One at a time per tag; `queue: max`, since by default a third job here
+    # would cancel the one that waits.
+    concurrency:
+      group: release-${{ github.ref }}
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

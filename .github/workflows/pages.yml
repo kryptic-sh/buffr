@@ -36,14 +36,16 @@ permissions:
 
 # A newer push replaces the older run of its branch or pull request; a manual
 # run gets a group of its own (the run id) and is never cancelled.
+# Re-running a push's run by hand counts as a manual run.
 concurrency:
   group: >-
     pages-${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
     github.event.pull_request.number || (github.event_name == 'push' &&
-    github.ref_type == 'branch' && github.ref) || github.run_id }}
+    github.ref_type == 'branch' && github.run_attempt == 1 && github.ref) ||
+    github.run_id }}
   cancel-in-progress: >-
     ${{ github.event_name == 'pull_request' || (github.event_name == 'push' &&
-    github.ref_type == 'branch') }}
+    github.ref_type == 'branch' && github.run_attempt == 1) }}
 
 env:
   # Pinned deliberately: the artifacts are compared to nothing, but an
@@ -118,7 +120,10 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     # One deploy at a time, now that a manual run has a group of its own.
-    concurrency: pages-deploy
+    # `queue: max`, since by default a third deploy would cancel the one waiting.
+    concurrency:
+      group: pages-deploy
+      queue: max
     runs-on: ubuntu-latest
     permissions:
       pages: write
