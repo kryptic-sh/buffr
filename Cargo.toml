@@ -80,7 +80,7 @@ notify = "8"
 # History store deps. `rusqlite`'s `bundled` feature is opted-in by
 # `buffr-history` — we expose the workspace base here without features
 # so other crates can later pick a different bundling mode if needed.
-rusqlite = "0.42"
+rusqlite = "0.44"
 # Every timestamp is UTC, so members enable no time zone database features.
 jiff = { version = "1", default-features = false }
 url = "2"
