@@ -60,7 +60,7 @@ pub fn set_device_scale_factor(scale: f32) {
 /// (use platform default) or `Some(scale)` for a forced value.
 pub fn device_scale_factor() -> Option<f32> {
     let v = DEVICE_SCALE_FACTOR_X1000.load(Ordering::SeqCst);
-    (v > 0).then(|| v as f32 / 1000.0)
+    (v > 0).then_some(v as f32 / 1000.0)
 }
 
 /// Toggle the renderer accessibility tree for subsequent CEF launches.
