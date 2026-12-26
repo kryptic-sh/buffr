@@ -39,9 +39,18 @@ use std::mem::ManuallyDrop;
 use std::sync::Arc;
 use std::time::Instant;
 
-use anyhow::{Context as _, Result};
-use bytemuck::{Pod, Zeroable};
-use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+use anyhow::{
+    Context as _,
+    Result,
+};
+use bytemuck::{
+    Pod,
+    Zeroable,
+};
+use raw_window_handle::{
+    HasDisplayHandle,
+    HasWindowHandle,
+};
 
 /// Per-quad uniform: NDC rect (`[x0, y0, x1, y1]`) and UV rect
 /// (`[u0, v0, u1, v1]`). Passed via a uniform buffer so we don't need
@@ -1732,7 +1741,10 @@ mod composite_alpha_tests {
 
 #[cfg(test)]
 mod chrome_band_tests {
-    use super::{ChromeBand, chrome_upload_bands};
+    use super::{
+        ChromeBand,
+        chrome_upload_bands,
+    };
 
     fn band(origin_y: u32, height: u32, byte_offset: u64) -> ChromeBand {
         ChromeBand {

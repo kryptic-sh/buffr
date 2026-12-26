@@ -16,12 +16,27 @@
 //! loop detected" rather than blocking startup. We never want crash
 //! detection to itself become a launch failure.
 
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::{
+    Path,
+    PathBuf,
+};
+use std::time::{
+    SystemTime,
+    UNIX_EPOCH,
+};
 
-use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
-use tracing::{info, warn};
+use anyhow::{
+    Context,
+    Result,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
+use tracing::{
+    info,
+    warn,
+};
 
 /// Window over which startup attempts are considered.
 pub const LOOP_WINDOW_SECS: u64 = 60;

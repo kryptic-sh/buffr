@@ -10,11 +10,24 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{
+    Duration,
+    Instant,
+};
 
-use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{
+    EventKind,
+    RecommendedWatcher,
+    RecursiveMode,
+    Watcher,
+};
 
-use crate::{Config, ConfigError, load_from_path, validate};
+use crate::{
+    Config,
+    ConfigError,
+    load_from_path,
+    validate,
+};
 
 /// Debounce window for filesystem events. 250ms matches typical "atomic
 /// save" sequences that editors emit.
@@ -145,7 +158,10 @@ where
 mod tests {
     use super::*;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{
+        AtomicUsize,
+        Ordering,
+    };
 
     /// Poll `f` until it returns true or `timeout` elapses.
     fn wait_until(timeout: Duration, f: impl Fn() -> bool) -> bool {

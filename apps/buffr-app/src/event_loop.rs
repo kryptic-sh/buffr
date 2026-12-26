@@ -13,7 +13,10 @@
 //! an explicit list would be both long and pure churn once `AppState`
 //! moves out. Narrow it then.
 
-use std::time::{Duration, Instant};
+use std::time::{
+    Duration,
+    Instant,
+};
 
 use crate::*;
 

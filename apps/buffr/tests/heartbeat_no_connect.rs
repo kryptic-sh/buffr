@@ -8,7 +8,10 @@ use std::process::Command;
 use tempfile::tempdir;
 
 mod common;
-use common::{supervisor_bin, write_script};
+use common::{
+    supervisor_bin,
+    write_script,
+};
 
 /// A child that sees BUFFR_SUPERVISOR_SOCK in its env but never connects.
 /// After the grace window the supervisor kills it and restarts.

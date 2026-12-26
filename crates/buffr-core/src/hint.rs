@@ -54,9 +54,15 @@
 //! - [`HintAction`] — what `feed()` returns.
 //! - [`build_inject_script`] — placeholder substitution for `hint.js`.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
 
 /// Sentinel that prefixes every hint-mode console message. The display

@@ -22,7 +22,10 @@ pub fn supervisor_bin() -> PathBuf {
 mod unix_helpers {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
-    use std::path::{Path, PathBuf};
+    use std::path::{
+        Path,
+        PathBuf,
+    };
 
     /// Write `content` to `dir/name` and mark it executable.
     pub fn write_script(dir: &Path, name: &str, content: &str) -> PathBuf {
@@ -45,4 +48,7 @@ mod unix_helpers {
 }
 
 #[cfg(unix)]
-pub use unix_helpers::{crasher_script, write_script};
+pub use unix_helpers::{
+    crasher_script,
+    write_script,
+};

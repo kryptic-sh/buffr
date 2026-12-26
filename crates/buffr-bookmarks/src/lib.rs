@@ -31,7 +31,10 @@
 //!   HREFs and titles are HTML-entity-decoded, and the whole import is
 //!   one transaction: all-or-nothing.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{
+    BTreeSet,
+    HashMap,
+};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -39,10 +42,21 @@ use buffr_store::ts_to_dt;
 use jiff::Timestamp;
 use regex::Regex;
 use rusqlite::functions::FunctionFlags;
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
-use serde::{Deserialize, Serialize};
+use rusqlite::{
+    Connection,
+    OptionalExtension,
+    Transaction,
+    params,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
-use tracing::{debug, trace};
+use tracing::{
+    debug,
+    trace,
+};
 
 pub mod schema;
 

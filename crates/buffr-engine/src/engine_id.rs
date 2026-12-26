@@ -1,6 +1,9 @@
 //! [`EngineId`] — stable identifier for a registered engine backend.
 
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 
 /// Stable identifier for a registered engine backend. Examples: `"cef"`,
 /// `"webkit"`, `"blitz"`. Lower-case, snake-case, ASCII-only by

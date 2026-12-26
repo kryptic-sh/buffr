@@ -20,9 +20,23 @@
 //!   two-window symptom from the winit-based buffr-app.
 
 use anyhow::Context;
-use buffr_engine::{Backend, BackendOpenOptions, BrowserEngine, EngineId, WaylandNativeHandles};
+use buffr_engine::{
+    Backend,
+    BackendOpenOptions,
+    BrowserEngine,
+    EngineId,
+    WaylandNativeHandles,
+};
 use std::sync::Arc;
-use wayr::{ApplicationHandler, EventLoop, Size, Surface, SurfaceId, Toplevel, WindowEvent};
+use wayr::{
+    ApplicationHandler,
+    EventLoop,
+    Size,
+    Surface,
+    SurfaceId,
+    Toplevel,
+    WindowEvent,
+};
 
 /// Render plumbing for the chrome (parent wl_surface). Holds the
 /// wgpu pieces that need to live as long as the surface they were
@@ -36,7 +50,12 @@ struct Chrome {
 
 impl Chrome {
     fn new(window: &Toplevel, event_loop: &EventLoop) -> anyhow::Result<Self> {
-        use raw_window_handle::{DisplayHandle, HasDisplayHandle, HasWindowHandle, WindowHandle};
+        use raw_window_handle::{
+            DisplayHandle,
+            HasDisplayHandle,
+            HasWindowHandle,
+            WindowHandle,
+        };
 
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,

@@ -14,7 +14,12 @@
 //!   future phases can hook into context-init events without further
 //!   plumbing.
 
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
+use std::sync::atomic::{
+    AtomicBool,
+    AtomicI64,
+    AtomicU32,
+    Ordering,
+};
 
 // `wrap_app!` / `wrap_browser_process_handler!` expand to references
 // to bare `App`, `WrapApp`, `ImplApp`, `BrowserProcessHandler`, etc.

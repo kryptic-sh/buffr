@@ -39,8 +39,15 @@ use std::sync::Mutex;
 
 use buffr_store::ts_to_dt;
 use jiff::Timestamp;
-use rusqlite::{Connection, OptionalExtension, params};
-use serde::{Deserialize, Serialize};
+use rusqlite::{
+    Connection,
+    OptionalExtension,
+    params,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
 use tracing::trace;
 

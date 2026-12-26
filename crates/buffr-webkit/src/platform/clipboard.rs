@@ -5,10 +5,17 @@
 //! `Option<Arc<WebKitClipboardReader>>`. `None` when clipboard initialisation
 //! failed at startup (no Wayland/X11/OSC-52 display available).
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{
+    Arc,
+    OnceLock,
+};
 
 use buffr_engine::ClipboardRead;
-use hjkl_clipboard::{Clipboard, MimeType, Selection};
+use hjkl_clipboard::{
+    Clipboard,
+    MimeType,
+    Selection,
+};
 
 /// Process-wide clipboard handle, probed at most once.
 ///

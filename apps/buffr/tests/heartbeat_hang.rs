@@ -13,11 +13,17 @@
 #![cfg(unix)]
 
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::{
+    Duration,
+    Instant,
+};
 use tempfile::tempdir;
 
 mod common;
-use common::{supervisor_bin, write_script};
+use common::{
+    supervisor_bin,
+    write_script,
+};
 
 /// Child that connects, pings once, then hangs for 30 s holding the socket.
 fn one_ping_then_hang_script(dir: &std::path::Path) -> std::path::PathBuf {

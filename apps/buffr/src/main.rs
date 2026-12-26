@@ -212,19 +212,44 @@ fn main() -> anyhow::Result<()> {
 #[cfg(unix)]
 mod unix {
     use std::ffi::OsString;
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    use std::os::unix::fs::{
+        DirBuilderExt,
+        MetadataExt,
+        PermissionsExt,
+    };
     use std::os::unix::net::UnixListener;
-    use std::path::{Path, PathBuf};
+    use std::path::{
+        Path,
+        PathBuf,
+    };
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-    use std::time::{Duration, Instant};
+    use std::sync::atomic::{
+        AtomicBool,
+        AtomicI32,
+        Ordering,
+    };
+    use std::time::{
+        Duration,
+        Instant,
+    };
 
-    use nix::sys::signal::{self, Signal};
+    use nix::sys::signal::{
+        self,
+        Signal,
+    };
     use nix::unistd::Pid;
 
     use crate::supervisor::{
-        ChildHandle, ConnectResult, CrashWindow, Disposition, ExitInfo, HeartbeatEvent,
-        WatchOutcome, classify, wait_for_connect, watch_heartbeat,
+        ChildHandle,
+        ConnectResult,
+        CrashWindow,
+        Disposition,
+        ExitInfo,
+        HeartbeatEvent,
+        WatchOutcome,
+        classify,
+        wait_for_connect,
+        watch_heartbeat,
     };
 
     /// Rolling window for crash backoff detection.
@@ -875,7 +900,10 @@ mod unix {
         child_pid_slot: Arc<AtomicI32>,
         shutdown_requested: Arc<AtomicBool>,
     ) -> std::thread::JoinHandle<()> {
-        use signal_hook::consts::signal::{SIGINT, SIGTERM};
+        use signal_hook::consts::signal::{
+            SIGINT,
+            SIGTERM,
+        };
         use signal_hook::iterator::Signals;
 
         std::thread::spawn(move || {
@@ -1005,36 +1033,76 @@ mod unix {
 mod windows {
     use std::collections::BTreeMap;
     use std::ffi::OsString;
-    use std::path::{Path, PathBuf};
+    use std::path::{
+        Path,
+        PathBuf,
+    };
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::time::{Duration, Instant};
+    use std::sync::atomic::{
+        AtomicBool,
+        Ordering,
+    };
+    use std::time::{
+        Duration,
+        Instant,
+    };
 
     use windows_sys::Win32::Foundation::{
-        CloseHandle, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+        CloseHandle,
+        HANDLE,
+        INVALID_HANDLE_VALUE,
+        WAIT_OBJECT_0,
     };
     use windows_sys::Win32::Storage::FileSystem::PIPE_ACCESS_INBOUND;
     use windows_sys::Win32::System::Console::{
-        CTRL_BREAK_EVENT, CTRL_C_EVENT, CTRL_CLOSE_EVENT, SetConsoleCtrlHandler,
+        CTRL_BREAK_EVENT,
+        CTRL_C_EVENT,
+        CTRL_CLOSE_EVENT,
+        SetConsoleCtrlHandler,
     };
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-        SetInformationJobObject, TerminateJobObject,
+        AssignProcessToJobObject,
+        CreateJobObjectW,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+        TerminateJobObject,
     };
     use windows_sys::Win32::System::Pipes::{
-        ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_TYPE_BYTE,
-        PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+        ConnectNamedPipe,
+        CreateNamedPipeW,
+        DisconnectNamedPipe,
+        PIPE_TYPE_BYTE,
+        PIPE_UNLIMITED_INSTANCES,
+        PIPE_WAIT,
     };
     use windows_sys::Win32::System::Threading::{
-        CREATE_BREAKAWAY_FROM_JOB, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
-        GetExitCodeProcess, INFINITE, PROCESS_INFORMATION, ResumeThread, STARTUPINFOW,
-        TerminateProcess, WaitForSingleObject,
+        CREATE_BREAKAWAY_FROM_JOB,
+        CREATE_SUSPENDED,
+        CREATE_UNICODE_ENVIRONMENT,
+        CreateProcessW,
+        GetExitCodeProcess,
+        INFINITE,
+        PROCESS_INFORMATION,
+        ResumeThread,
+        STARTUPINFOW,
+        TerminateProcess,
+        WaitForSingleObject,
     };
 
     use crate::supervisor::{
-        ChildHandle, ConnectResult, CrashWindow, Disposition, ExitInfo, HeartbeatEvent,
-        WatchOutcome, build_command_line, classify, is_crash_exit_code, wait_for_connect,
+        ChildHandle,
+        ConnectResult,
+        CrashWindow,
+        Disposition,
+        ExitInfo,
+        HeartbeatEvent,
+        WatchOutcome,
+        build_command_line,
+        classify,
+        is_crash_exit_code,
+        wait_for_connect,
         watch_heartbeat,
     };
 

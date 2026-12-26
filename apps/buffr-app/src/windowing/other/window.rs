@@ -13,7 +13,10 @@ use std::sync::Arc;
 use super::cursor::CursorIcon;
 use super::event_loop::EventLoop;
 use super::geometry::Size;
-use super::surface::{Surface, SurfaceId};
+use super::surface::{
+    Surface,
+    SurfaceId,
+};
 
 /// A regular top-level window. Wraps `winit::window::Window`.
 pub struct Window {

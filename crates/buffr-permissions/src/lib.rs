@@ -38,8 +38,15 @@ use std::sync::Mutex;
 #[cfg(feature = "store")]
 use buffr_store::current_unix_time;
 #[cfg(feature = "store")]
-use rusqlite::{Connection, OptionalExtension, params};
-use serde::{Deserialize, Serialize};
+use rusqlite::{
+    Connection,
+    OptionalExtension,
+    params,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
 #[cfg(feature = "store")]
 use tracing::trace;

@@ -26,18 +26,37 @@ use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowId as WinitWindowId;
 
 use super::event::WindowEvent;
-use super::geometry::{Position, Size};
+use super::geometry::{
+    Position,
+    Size,
+};
 use super::ime::ImeEvent;
 use super::keyboard::{
-    KeyEvent, KeyState, Modifiers, key_code_from_winit_logical, modifiers_from_winit,
+    KeyEvent,
+    KeyState,
+    Modifiers,
+    key_code_from_winit_logical,
+    modifiers_from_winit,
     scancode_from_winit_physical,
 };
-use super::output::{OutputId, OutputInfo};
+use super::output::{
+    OutputId,
+    OutputInfo,
+};
 use super::pointer::{
-    AxisDirection, AxisSource, PointerButton, PointerButtonState, PointerPosition, ScrollEvent,
+    AxisDirection,
+    AxisSource,
+    PointerButton,
+    PointerButtonState,
+    PointerPosition,
+    ScrollEvent,
 };
 use super::surface::SurfaceId;
-use super::window::{BuildError, ToplevelBuilder, Window};
+use super::window::{
+    BuildError,
+    ToplevelBuilder,
+    Window,
+};
 
 /// Application-side hook called by the event loop. Mirrors wayr's
 /// shape (which mirrors winit's, modulo the user-event generic and

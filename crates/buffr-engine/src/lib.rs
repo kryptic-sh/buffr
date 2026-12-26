@@ -59,23 +59,59 @@ pub mod profile;
 pub mod tab;
 pub mod types;
 
-pub use backend::{Backend, BackendOpenOptions, NewTabHtmlProvider};
-pub use clipboard::{ClipboardRead, ClipboardReader};
+pub use backend::{
+    Backend,
+    BackendOpenOptions,
+    NewTabHtmlProvider,
+};
+pub use clipboard::{
+    ClipboardRead,
+    ClipboardReader,
+};
 pub use engine::BrowserEngine;
 pub use engine_id::EngineId;
 pub use error::EngineError;
 pub use favicon::FaviconUpdate;
-pub use hint::{HintAction, HintStatus};
-pub use input::{KeyEventKind, MouseButton, NeutralKeyEvent};
-pub use osr::{OsrFrame, OsrViewState, SharedOsrFrame, SharedOsrViewState};
+pub use hint::{
+    HintAction,
+    HintStatus,
+};
+pub use input::{
+    KeyEventKind,
+    MouseButton,
+    NeutralKeyEvent,
+};
+pub use osr::{
+    OsrFrame,
+    OsrViewState,
+    SharedOsrFrame,
+    SharedOsrViewState,
+};
 pub use permissions::{
-    PendingPermission, PermissionsQueue, PromptOutcome, drain_queue as drain_permissions_queue,
+    PendingPermission,
+    PermissionsQueue,
+    PromptOutcome,
+    drain_queue as drain_permissions_queue,
 };
 pub use popup::{
-    PopupCloseSink, PopupCreateSink, PopupCreated, PopupQueue, drain_popup_closes,
-    drain_popup_creates, drain_popup_targets, new_popup_close_sink, new_popup_create_sink,
+    PopupCloseSink,
+    PopupCreateSink,
+    PopupCreated,
+    PopupQueue,
+    drain_popup_closes,
+    drain_popup_creates,
+    drain_popup_targets,
+    new_popup_close_sink,
+    new_popup_create_sink,
     new_popup_queue,
 };
 pub use profile::ProfilePaths;
-pub use tab::{TabId, TabSummary};
-pub use types::{AudioEvent, ContextMenuRequest, WaylandNativeHandles};
+pub use tab::{
+    TabId,
+    TabSummary,
+};
+pub use types::{
+    AudioEvent,
+    ContextMenuRequest,
+    WaylandNativeHandles,
+};

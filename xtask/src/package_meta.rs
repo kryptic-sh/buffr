@@ -8,9 +8,18 @@
 //! `{PLACEHOLDER}`s, each escaped for the syntax around it, so a value holding
 //! `&`, `|`, `\`, `/` or a quote cannot break the file it lands in.
 
-use std::{env, path::Path, process::Command};
+use std::{
+    env,
+    path::Path,
+    process::Command,
+};
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{
+    Context,
+    Result,
+    anyhow,
+    bail,
+};
 use serde::Deserialize;
 
 /// The workspace member the release packages ship: the `buffr` supervisor,

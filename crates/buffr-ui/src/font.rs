@@ -1,7 +1,14 @@
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::{
+    Arc,
+    OnceLock,
+};
 
-use fontdue::{Font as FdFont, FontSettings, Metrics};
+use fontdue::{
+    Font as FdFont,
+    FontSettings,
+    Metrics,
+};
 
 const TARGET_PX: f32 = 15.0;
 

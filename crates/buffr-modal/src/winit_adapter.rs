@@ -35,9 +35,21 @@
 //! lookups consistent.
 
 use crate::adapter::char_chord;
-use crate::key::{Key, KeyChord, Modifiers, NamedKey};
-use winit::event::{ElementState, KeyEvent};
-use winit::keyboard::{Key as WKey, ModifiersState, NamedKey as WNamed};
+use crate::key::{
+    Key,
+    KeyChord,
+    Modifiers,
+    NamedKey,
+};
+use winit::event::{
+    ElementState,
+    KeyEvent,
+};
+use winit::keyboard::{
+    Key as WKey,
+    ModifiersState,
+    NamedKey as WNamed,
+};
 
 /// Convert a winit `KeyEvent` + tracked modifier state into a
 /// [`KeyChord`]. Returns `None` for releases, repeats, and anything

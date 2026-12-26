@@ -13,10 +13,17 @@
 //!
 //! Anything else returns a clear error that mentions the offending token.
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{
+    Deserialize,
+    Deserializer,
+    Serialize,
+};
 use thiserror::Error;
 
-use buffr_modal::{PageAction, PageMode};
+use buffr_modal::{
+    PageAction,
+    PageMode,
+};
 
 /// Wrapper around [`PageAction`] that deserializes from a TOML string.
 ///

@@ -16,11 +16,23 @@
 //! Phase 4 additions: clap CLI, TOML config loader, hot-reload watcher
 //! that swaps the live keymap on file changes.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{
+    HashMap,
+    VecDeque,
+};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::atomic::{
+    AtomicBool,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+};
+use std::time::{
+    Duration,
+    Instant,
+};
 
 /// Quiet window after the last `WindowEvent::Resized` before we actually
 /// call `host.osr_resize`. Hyprland fires many Resized events per second
@@ -136,35 +148,87 @@ fn build_palette(theme: &buffr_config::Theme) -> Palette {
     )
 }
 
-use anyhow::{Context, Result};
-use buffr_cef::{CefBackend, CefEngineSinks, profile_paths};
+use anyhow::{
+    Context,
+    Result,
+};
+use buffr_cef::{
+    CefBackend,
+    CefEngineSinks,
+    profile_paths,
+};
 // Neutral permission types — Phase 8a (#88). Apps layer now uses the
 // engine-agnostic queue so both CEF and blink-cdp share the same prompt path.
-use buffr_config::{ClearableData, Config, ConfigSource};
-use buffr_core::cmdline::{Command, parse as parse_cmdline};
+use buffr_config::{
+    ClearableData,
+    Config,
+    ConfigSource,
+};
+use buffr_core::cmdline::{
+    Command,
+    parse as parse_cmdline,
+};
 use buffr_core::{
-    ContextMenuItem, ContextMenuRequest, ContextMenuTarget, DownloadNoticeQueue, EditConsoleEvent,
-    EditEventSink, FindResultSink, HintAction, HintAlphabet, HintEventSink, IdleInhibitor,
-    drain_edit_events, expire_stale_notices, new_download_notice_queue, new_edit_event_sink,
-    new_find_sink, new_hint_event_sink, new_inhibitor, peek_download_notice,
+    ContextMenuItem,
+    ContextMenuRequest,
+    ContextMenuTarget,
+    DownloadNoticeQueue,
+    EditConsoleEvent,
+    EditEventSink,
+    FindResultSink,
+    HintAction,
+    HintAlphabet,
+    HintEventSink,
+    IdleInhibitor,
+    drain_edit_events,
+    expire_stale_notices,
+    new_download_notice_queue,
+    new_edit_event_sink,
+    new_find_sink,
+    new_hint_event_sink,
+    new_inhibitor,
+    peek_download_notice,
 };
 use buffr_engine::PromptOutcome;
 use buffr_engine::permissions::{
-    PromptIdentity, ResolveTarget, peek_front_entry as peek_permission_front_entry,
-    queue_len as permissions_queue_len, take_front_matching as take_permission_front_matching,
+    PromptIdentity,
+    ResolveTarget,
+    peek_front_entry as peek_permission_front_entry,
+    queue_len as permissions_queue_len,
+    take_front_matching as take_permission_front_matching,
 };
 use buffr_engine::{
-    Backend, BackendOpenOptions, NewTabHtmlProvider, ProfilePaths, TabId, TabSummary,
+    Backend,
+    BackendOpenOptions,
+    NewTabHtmlProvider,
+    ProfilePaths,
+    TabId,
+    TabSummary,
     newtab::{
-        NEW_TAB_HTML_TEMPLATE, NEW_TAB_KEYBINDS_MARKER, NEW_TAB_SPLASH_ART_MARKER, NEW_TAB_URL,
+        NEW_TAB_HTML_TEMPLATE,
+        NEW_TAB_KEYBINDS_MARKER,
+        NEW_TAB_SPLASH_ART_MARKER,
+        NEW_TAB_URL,
     },
 };
 use buffr_engine::{
-    PopupCloseSink, PopupCreateSink, SharedOsrFrame, SharedOsrViewState, drain_popup_closes,
-    drain_popup_creates, drain_popup_targets,
+    PopupCloseSink,
+    PopupCreateSink,
+    SharedOsrFrame,
+    SharedOsrViewState,
+    drain_popup_closes,
+    drain_popup_creates,
+    drain_popup_targets,
 };
 use buffr_modal::{
-    Engine, EngineModifiers, Key, NamedKey, PageMode, PlannedInput, SpecialKey, Step,
+    Engine,
+    EngineModifiers,
+    Key,
+    NamedKey,
+    PageMode,
+    PlannedInput,
+    SpecialKey,
+    Step,
 };
 // KeyEvent → KeyChord translation lives in buffr-modal's bridge adapter.
 // winit is used on all platforms; bridge_key_event_to_chord handles all
@@ -175,9 +239,22 @@ use buffr_modal::{
 };
 use buffr_permissions::Permissions;
 use buffr_ui::{
-    CertState, ContextMenuEntry, ContextMenuOverlay, DOWNLOAD_NOTICE_HEIGHT, FindStatus,
-    HintStatus as UiHintStatus, InputBar, Palette, PermissionsPrompt, STATUSLINE_HEIGHT,
-    Statusline, Suggestion, SuggestionKind, TAB_STRIP_HEIGHT, TabStrip, TabView,
+    CertState,
+    ContextMenuEntry,
+    ContextMenuOverlay,
+    DOWNLOAD_NOTICE_HEIGHT,
+    FindStatus,
+    HintStatus as UiHintStatus,
+    InputBar,
+    Palette,
+    PermissionsPrompt,
+    STATUSLINE_HEIGHT,
+    Statusline,
+    Suggestion,
+    SuggestionKind,
+    TAB_STRIP_HEIGHT,
+    TabStrip,
+    TabView,
 };
 
 mod atomic_write;
@@ -205,14 +282,25 @@ use crate::chrome_paint::*;
 use crate::context_menu::*;
 use crate::paint_policy::*;
 use crate::windowing::{
-    ApplicationHandler, EventLoop, EventLoopProxy, Modifiers, Surface, SurfaceId,
-    Window as Toplevel, WindowEvent,
+    ApplicationHandler,
+    EventLoop,
+    EventLoopProxy,
+    Modifiers,
+    Surface,
+    SurfaceId,
+    Window as Toplevel,
+    WindowEvent,
 };
 use buffr_cli::Cli;
 use buffr_engine::MouseButton as NeutralMouseButton;
 use clap::Parser;
 use tempfile::TempDir;
-use tracing::{debug, info, trace, warn};
+use tracing::{
+    debug,
+    info,
+    trace,
+    warn,
+};
 
 // ── Context menu helpers ──────────────────────────────────────────────────────
 
@@ -6636,7 +6724,11 @@ mod tests {
     /// Test the `EditFocus` FSM state transitions (None ↔ Editing).
     mod edit_focus_fsm_tests {
         use super::*;
-        use buffr_core::edit::{EditFieldKind, TaggedEditEvent, new_edit_event_sink};
+        use buffr_core::edit::{
+            EditFieldKind,
+            TaggedEditEvent,
+            new_edit_event_sink,
+        };
 
         fn push_event(sink: &EditEventSink, ev: EditConsoleEvent) {
             sink.lock().unwrap().push_back(TaggedEditEvent {
@@ -7653,7 +7745,11 @@ mod tests {
 
     // ---- swipe gesture detector --------------------------------------------
 
-    use crate::windowing::{AxisDirection, AxisSource, ScrollEvent};
+    use crate::windowing::{
+        AxisDirection,
+        AxisSource,
+        ScrollEvent,
+    };
 
     /// A high-res (touchpad) scroll event on one axis, as the pointer
     /// backend delivers it: a single `delta`, the orthogonal component

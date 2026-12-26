@@ -21,7 +21,10 @@
 //! while the UI thread drains.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 use buffr_permissions::Capability;
 

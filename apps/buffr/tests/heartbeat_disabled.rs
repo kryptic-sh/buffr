@@ -9,7 +9,11 @@ use std::process::Command;
 use tempfile::tempdir;
 
 mod common;
-use common::{crasher_script, supervisor_bin, write_script};
+use common::{
+    crasher_script,
+    supervisor_bin,
+    write_script,
+};
 
 /// Write a script that:
 ///   1. Checks whether BUFFR_SUPERVISOR_SOCK is set.

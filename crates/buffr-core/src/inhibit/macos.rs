@@ -15,7 +15,10 @@
 
 use std::sync::{
     Mutex,
-    atomic::{AtomicBool, Ordering},
+    atomic::{
+        AtomicBool,
+        Ordering,
+    },
 };
 
 // `TCFType` brings `as_CFTypeRef` into scope. The `as_concrete_TypeRef`
@@ -24,9 +27,15 @@ use std::sync::{
 // `as_CFTypeRef` + a pointer cast.
 #[allow(unused_imports)]
 use core_foundation::base::TCFType;
-use core_foundation::string::{CFString, CFStringRef};
+use core_foundation::string::{
+    CFString,
+    CFStringRef,
+};
 
-use super::{IdleInhibitor, InhibitError};
+use super::{
+    IdleInhibitor,
+    InhibitError,
+};
 
 // ── IOKit FFI ─────────────────────────────────────────────────────────────────
 

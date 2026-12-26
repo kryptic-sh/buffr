@@ -36,19 +36,44 @@
 
 use std::{
     env,
-    fs::{self, File},
-    io::{BufReader, Read, Write},
-    path::{Path, PathBuf},
-    process::{Command, ExitCode},
+    fs::{
+        self,
+        File,
+    },
+    io::{
+        BufReader,
+        Read,
+        Write,
+    },
+    path::{
+        Path,
+        PathBuf,
+    },
+    process::{
+        Command,
+        ExitCode,
+    },
 };
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{
+    Context,
+    Result,
+    anyhow,
+    bail,
+};
 use serde::Deserialize;
-use sha1::{Digest, Sha1};
+use sha1::{
+    Digest,
+    Sha1,
+};
 
 mod package_meta;
 
-use package_meta::{PackageMeta, Syntax, fill};
+use package_meta::{
+    PackageMeta,
+    Syntax,
+    fill,
+};
 
 const DEFAULT_CDN: &str = "https://cef-builds.spotifycdn.com";
 

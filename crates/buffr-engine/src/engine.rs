@@ -35,10 +35,26 @@
 use std::sync::Arc;
 
 use crate::{
-    AudioEvent, ClipboardReader, ContextMenuRequest, EngineError, FaviconUpdate, HintAction,
-    HintStatus, MouseButton, NeutralKeyEvent, PermissionsQueue, PromptOutcome, SharedOsrFrame,
-    SharedOsrViewState, TabId, TabSummary,
-    popup::{PopupCloseSink, PopupCreateSink, PopupQueue},
+    AudioEvent,
+    ClipboardReader,
+    ContextMenuRequest,
+    EngineError,
+    FaviconUpdate,
+    HintAction,
+    HintStatus,
+    MouseButton,
+    NeutralKeyEvent,
+    PermissionsQueue,
+    PromptOutcome,
+    SharedOsrFrame,
+    SharedOsrViewState,
+    TabId,
+    TabSummary,
+    popup::{
+        PopupCloseSink,
+        PopupCreateSink,
+        PopupQueue,
+    },
 };
 
 /// Engine-agnostic browser abstraction.
@@ -804,11 +820,22 @@ mod tests {
     use std::sync::Mutex;
 
     use crate::{
-        EngineError, HintAction, HintStatus, MouseButton, NeutralKeyEvent, OsrFrame, OsrViewState,
-        TabId, TabSummary,
+        EngineError,
+        HintAction,
+        HintStatus,
+        MouseButton,
+        NeutralKeyEvent,
+        OsrFrame,
+        OsrViewState,
+        TabId,
+        TabSummary,
         popup::{
-            PopupCloseSink, PopupCreateSink, PopupQueue, new_popup_close_sink,
-            new_popup_create_sink, new_popup_queue,
+            PopupCloseSink,
+            PopupCreateSink,
+            PopupQueue,
+            new_popup_close_sink,
+            new_popup_create_sink,
+            new_popup_queue,
         },
     };
 

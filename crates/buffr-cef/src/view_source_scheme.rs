@@ -13,12 +13,21 @@
 //!    `cef::initialize` succeeds.
 
 use cef::*;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{
+    AtomicUsize,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 use crate::host::BUFFR_SRC_PREFIX;
 use crate::html::html_escape;
-use buffr_core::private_net::{host_resolves_public, is_non_public_host};
+use buffr_core::private_net::{
+    host_resolves_public,
+    is_non_public_host,
+};
 
 /// Register the `buffr-src` scheme with CEF.
 ///

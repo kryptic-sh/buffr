@@ -7,15 +7,29 @@
 //! The `open_*_for_cli` helpers each resolve the profile dirs and open
 //! one store; they are deliberately not shared with the running app,
 //! which keeps its stores open for the process lifetime.
-use anyhow::{Context, Result};
+use anyhow::{
+    Context,
+    Result,
+};
 use std::path::PathBuf;
 
 use buffr_cli::Cli;
-use buffr_config::{Config, ConfigSource};
+use buffr_config::{
+    Config,
+    ConfigSource,
+};
 use buffr_permissions::Permissions;
-use jiff::{Timestamp, TimestampDisplayWithOffset, tz::Offset};
+use jiff::{
+    Timestamp,
+    TimestampDisplayWithOffset,
+    tz::Offset,
+};
 
-use crate::{ensure_profile_data_dir, profile_paths, session};
+use crate::{
+    ensure_profile_data_dir,
+    profile_paths,
+    session,
+};
 
 pub(crate) fn run_check_config(path: Option<&std::path::Path>) -> Result<()> {
     match buffr_config::load_and_validate(path) {

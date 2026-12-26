@@ -6,9 +6,16 @@
 //! platform). Parsing + error mapping stay buffr-local because buffr's
 //! `ConfigError::Validate` variant has no equivalent in `hjkl-config`.
 
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 
-use crate::{Config, ConfigError, locate};
+use crate::{
+    Config,
+    ConfigError,
+    locate,
+};
 
 /// Where the loaded config came from. Useful for logging.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -43,10 +43,16 @@
 //! object only — no schema version, no metadata, no host fingerprint.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 use std::sync::Mutex;
 
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
 
 /// Counter key: incremented once per `cef::initialize` success.

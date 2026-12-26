@@ -10,7 +10,11 @@
 //! `y` / `n` (or `<Esc>` for No) is the keyboard equivalent and is
 //! handled at the apps layer too.
 
-use crate::{fill_rect, font, truncate_to_width};
+use crate::{
+    fill_rect,
+    font,
+    truncate_to_width,
+};
 
 /// Content height in pixels. The caller wraps this in a popup frame.
 pub const CONFIRM_PROMPT_HEIGHT: u32 = 60;

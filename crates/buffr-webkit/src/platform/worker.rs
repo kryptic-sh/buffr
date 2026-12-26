@@ -17,31 +17,65 @@
 //! and immediately owns it.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::atomic::{
+    AtomicBool,
+    AtomicU64,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+    mpsc,
+};
 use std::thread;
 use std::time::Duration;
 
 use buffr_core::ConsoleNonces;
-use buffr_core::cursor::{CursorState, SharedCursorState};
+use buffr_core::cursor::{
+    CursorState,
+    SharedCursorState,
+};
 use buffr_core::edit::EditEventSink;
-use buffr_core::favicon::{FaviconSink, new_favicon_sink};
-use buffr_core::hint::{HintEventSink, new_hint_event_sink};
+use buffr_core::favicon::{
+    FaviconSink,
+    new_favicon_sink,
+};
+use buffr_core::hint::{
+    HintEventSink,
+    new_hint_event_sink,
+};
 use buffr_downloads::Downloads;
-use buffr_engine::permissions::{PermissionsQueue, new_queue as new_permissions_queue};
-use buffr_engine::popup::{PopupQueue, new_popup_queue};
-use buffr_engine::{PromptOutcome, SharedOsrFrame, SharedOsrViewState, TabId, TabSummary};
+use buffr_engine::permissions::{
+    PermissionsQueue,
+    new_queue as new_permissions_queue,
+};
+use buffr_engine::popup::{
+    PopupQueue,
+    new_popup_queue,
+};
+use buffr_engine::{
+    PromptOutcome,
+    SharedOsrFrame,
+    SharedOsrViewState,
+    TabId,
+    TabSummary,
+};
 
 use super::runtime::WpePermissionRequestPtr;
 
 use super::error::WebKitError;
 use super::ffi::{
     WebKitCookiePersistentStorage_WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE,
-    webkit_cookie_manager_set_persistent_storage, webkit_network_session_get_cookie_manager,
+    webkit_cookie_manager_set_persistent_storage,
+    webkit_network_session_get_cookie_manager,
     webkit_network_session_get_default,
 };
 use super::runtime::{
-    TabInfo, WpeAudioEventQueue, WpeContextMenuSink, WpeRuntime, new_audio_event_queue,
+    TabInfo,
+    WpeAudioEventQueue,
+    WpeContextMenuSink,
+    WpeRuntime,
+    new_audio_event_queue,
     new_wpe_context_menu_sink,
 };
 
@@ -894,7 +928,10 @@ pub(crate) unsafe extern "C" fn on_download_progress(
     // SAFETY: user_data is a Box<DlCtx> valid until drop_dl_ctx fires.
     let ctx = unsafe { &*(user_data as *const DlCtx) };
     let progress = unsafe {
-        use super::ffi::{WebKitDownload, webkit_download_get_estimated_progress};
+        use super::ffi::{
+            WebKitDownload,
+            webkit_download_get_estimated_progress,
+        };
         webkit_download_get_estimated_progress(download as *mut WebKitDownload)
     };
     // Store progress as a 0..1_000_000 received_bytes approximation.
@@ -915,7 +952,10 @@ pub(crate) unsafe extern "C" fn on_download_finished(
     // SAFETY: user_data is a Box<DlCtx> valid until drop_dl_ctx fires.
     let ctx = unsafe { &*(user_data as *const DlCtx) };
     let dest = unsafe {
-        use super::ffi::{WebKitDownload, webkit_download_get_destination};
+        use super::ffi::{
+            WebKitDownload,
+            webkit_download_get_destination,
+        };
         let dest_ptr = webkit_download_get_destination(download as *mut WebKitDownload);
         if dest_ptr.is_null() {
             std::path::PathBuf::from(&ctx.suggested)
@@ -967,11 +1007,17 @@ pub(crate) unsafe extern "C" fn on_download_started(
     let store: Arc<Downloads> = unsafe { Arc::clone(&*(user_data as *const Arc<Downloads>)) };
 
     use super::ffi::{
-        WebKitDownload, webkit_download_get_request, webkit_download_get_response,
-        webkit_download_set_destination, webkit_uri_request_get_uri,
+        WebKitDownload,
+        webkit_download_get_request,
+        webkit_download_get_response,
+        webkit_download_set_destination,
+        webkit_uri_request_get_uri,
         webkit_uri_response_get_suggested_filename,
     };
-    use std::ffi::{CStr, CString};
+    use std::ffi::{
+        CStr,
+        CString,
+    };
 
     let dl = download as *mut WebKitDownload;
 

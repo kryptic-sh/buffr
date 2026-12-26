@@ -4,7 +4,12 @@ use super::geometry::Size;
 use super::ime::ImeEvent;
 use super::keyboard::KeyEvent;
 use super::keyboard::Modifiers;
-use super::pointer::{PointerButton, PointerButtonState, PointerPosition, ScrollEvent};
+use super::pointer::{
+    PointerButton,
+    PointerButtonState,
+    PointerPosition,
+    ScrollEvent,
+};
 
 /// Per-surface event variants — verbatim shape of wayr's `WindowEvent`.
 #[derive(Debug, Clone)]

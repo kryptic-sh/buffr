@@ -13,8 +13,15 @@
 //! callback) when the view is finalised, which lets us free the box safely.
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{
+    AtomicBool,
+    AtomicU64,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 use std::time::Instant;
 
 /// Send wrapper around `*mut WPEBuffer`. The pointer is only ever
@@ -27,7 +34,10 @@ use std::time::Instant;
 pub(crate) struct WpeBufferPtr(pub(crate) *mut WPEBuffer);
 unsafe impl Send for WpeBufferPtr {}
 
-use buffr_engine::{SharedOsrFrame, SharedOsrViewState};
+use buffr_engine::{
+    SharedOsrFrame,
+    SharedOsrViewState,
+};
 
 use super::ffi::*;
 

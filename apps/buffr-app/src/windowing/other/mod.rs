@@ -33,10 +33,29 @@ mod window;
 
 pub use cursor::CursorIcon;
 pub use event::WindowEvent;
-pub use event_loop::{ApplicationHandler, EventLoop, EventLoopProxy};
+pub use event_loop::{
+    ApplicationHandler,
+    EventLoop,
+    EventLoopProxy,
+};
 pub use geometry::Size;
 pub use ime::ImeEvent;
-pub use keyboard::{KeyCode, KeyEvent, KeyState, Modifiers, ScanCode};
-pub use pointer::{AxisDirection, AxisSource, PointerButton, PointerButtonState, ScrollEvent};
-pub use surface::{Surface, SurfaceId};
+pub use keyboard::{
+    KeyCode,
+    KeyEvent,
+    KeyState,
+    Modifiers,
+    ScanCode,
+};
+pub use pointer::{
+    AxisDirection,
+    AxisSource,
+    PointerButton,
+    PointerButtonState,
+    ScrollEvent,
+};
+pub use surface::{
+    Surface,
+    SurfaceId,
+};
 pub use window::Window;

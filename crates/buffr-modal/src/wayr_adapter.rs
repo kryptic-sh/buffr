@@ -36,8 +36,16 @@
 //! so the same keymap tables work under both backends.
 
 use crate::adapter::chord_from_parts;
-use crate::key::{KeyChord, Modifiers};
-use wayr::{KeyCode as WKey, KeyEvent, KeyState, Modifiers as WMods};
+use crate::key::{
+    KeyChord,
+    Modifiers,
+};
+use wayr::{
+    KeyCode as WKey,
+    KeyEvent,
+    KeyState,
+    Modifiers as WMods,
+};
 
 /// Convert a wayr `KeyEvent` into a [`KeyChord`]. Returns `None` for
 /// releases, repeats, and anything we don't route through the trie
@@ -100,7 +108,10 @@ fn modifiers_to_internal(m: WMods) -> Modifiers {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::key::{Key, NamedKey};
+    use crate::key::{
+        Key,
+        NamedKey,
+    };
     use wayr::Modifiers as WMods;
 
     /// Test seam: `wayr::KeyEvent` is `#[non_exhaustive]` and can't be

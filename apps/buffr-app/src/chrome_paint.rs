@@ -11,8 +11,14 @@
 
 use buffr_engine::TabId;
 use buffr_ui::{
-    ContextMenuOverlay, DownloadNoticeKind, DownloadNoticeStrip, InputBar, PermissionsPrompt,
-    STATUSLINE_HEIGHT, Statusline, TabStrip,
+    ContextMenuOverlay,
+    DownloadNoticeKind,
+    DownloadNoticeStrip,
+    InputBar,
+    PermissionsPrompt,
+    STATUSLINE_HEIGHT,
+    Statusline,
+    TabStrip,
 };
 
 /// Paint a minimal popup chrome: one address-bar strip at the top.

@@ -22,21 +22,41 @@
 
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, Ordering},
+    atomic::{
+        AtomicBool,
+        Ordering,
+    },
     mpsc,
 };
 
 use wayland_client::{
-    Connection, Dispatch, EventQueue, Proxy, QueueHandle,
-    globals::{GlobalListContents, registry_queue_init},
-    protocol::{wl_registry, wl_surface::WlSurface},
+    Connection,
+    Dispatch,
+    EventQueue,
+    Proxy,
+    QueueHandle,
+    globals::{
+        GlobalListContents,
+        registry_queue_init,
+    },
+    protocol::{
+        wl_registry,
+        wl_surface::WlSurface,
+    },
 };
 use wayland_protocols::wp::idle_inhibit::zv1::client::{
-    zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1, zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1,
+    zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1,
+    zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1,
 };
 
-use super::{IdleInhibitor, InhibitError};
-use crate::inhibit::worker::{InhibitCmd, WorkerInhibitor};
+use super::{
+    IdleInhibitor,
+    InhibitError,
+};
+use crate::inhibit::worker::{
+    InhibitCmd,
+    WorkerInhibitor,
+};
 
 // ── Worker state (Dispatch implementations) ───────────────────────────────────
 

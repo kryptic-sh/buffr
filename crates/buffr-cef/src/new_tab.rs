@@ -18,6 +18,9 @@
 // Constants moved to buffr-engine::newtab (Phase 6e, #95).
 // Re-exported here so existing `buffr_cef::NEW_TAB_*` imports keep resolving.
 pub use buffr_engine::newtab::{
-    NEW_TAB_HTML_TEMPLATE, NEW_TAB_KEYBINDS_MARKER, NEW_TAB_SPLASH_ART_MARKER, NEW_TAB_URL,
+    NEW_TAB_HTML_TEMPLATE,
+    NEW_TAB_KEYBINDS_MARKER,
+    NEW_TAB_SPLASH_ART_MARKER,
+    NEW_TAB_URL,
     SETTINGS_URL,
 };

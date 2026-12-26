@@ -2,7 +2,11 @@
 
 use std::sync::Arc;
 
-use buffr_engine::{Backend, BackendOpenOptions, BrowserEngine};
+use buffr_engine::{
+    Backend,
+    BackendOpenOptions,
+    BrowserEngine,
+};
 
 use super::engine::WebKitEngine;
 

@@ -141,14 +141,24 @@ pub(crate) mod worker {
     use std::{
         sync::{
             Arc,
-            atomic::{AtomicBool, Ordering},
-            mpsc::{self, SyncSender, TrySendError},
+            atomic::{
+                AtomicBool,
+                Ordering,
+            },
+            mpsc::{
+                self,
+                SyncSender,
+                TrySendError,
+            },
         },
         thread,
         time::Duration,
     };
 
-    use super::{IdleInhibitor, InhibitError};
+    use super::{
+        IdleInhibitor,
+        InhibitError,
+    };
 
     /// Commands the UI thread posts to a backend worker.
     pub(crate) enum InhibitCmd {
@@ -458,11 +468,23 @@ mod tests {
     // ── Shared worker-thread inhibitor ───────────────────────────────────
 
     mod worker_inhibitor {
-        use super::super::worker::{InhibitCmd, WorkerInhibitor};
+        use super::super::worker::{
+            InhibitCmd,
+            WorkerInhibitor,
+        };
         use super::*;
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        use std::sync::{Arc, mpsc};
-        use std::time::{Duration, Instant};
+        use std::sync::atomic::{
+            AtomicUsize,
+            Ordering,
+        };
+        use std::sync::{
+            Arc,
+            mpsc,
+        };
+        use std::time::{
+            Duration,
+            Instant,
+        };
 
         /// Worker that blocks on `gate` before touching the channel, so
         /// tests can wedge it and fill the command buffer on purpose.

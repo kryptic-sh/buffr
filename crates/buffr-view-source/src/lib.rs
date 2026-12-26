@@ -13,13 +13,24 @@
 //! assert!(html.starts_with("<!DOCTYPE html>"));
 //! ```
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{
+    HashMap,
+    HashSet,
+};
 use std::path::Path;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{
+    Arc,
+    Mutex,
+    OnceLock,
+};
 
 use hjkl_bonsai::{
     highlighter::Highlighter,
-    runtime::{Grammar, GrammarLoader, GrammarRegistry},
+    runtime::{
+        Grammar,
+        GrammarLoader,
+        GrammarRegistry,
+    },
 };
 use tracing::warn;
 

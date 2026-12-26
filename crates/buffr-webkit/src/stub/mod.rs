@@ -5,7 +5,11 @@
 
 use std::sync::Arc;
 
-use buffr_engine::{Backend, BackendOpenOptions, BrowserEngine};
+use buffr_engine::{
+    Backend,
+    BackendOpenOptions,
+    BrowserEngine,
+};
 use thiserror::Error;
 
 #[derive(Debug, Error)]

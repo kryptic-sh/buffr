@@ -4,8 +4,15 @@
 //! dependency. `buffr-cef` re-exports these through its own `osr`
 //! module so callers don't need to import from both crates.
 
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{
+    AtomicU32,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+    OnceLock,
+};
 
 /// A single captured OSR frame.
 ///

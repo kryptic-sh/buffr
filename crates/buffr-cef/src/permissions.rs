@@ -40,15 +40,32 @@
 //! - [`CefCallbackRegistry`] maps `resolve_id → PendingPermission` for
 //!   async resolution from the UI thread.
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-
-use buffr_permissions::{Capability, Decision, PermError, Permissions};
-use cef::{
-    ImplMediaAccessCallback, ImplPermissionPromptCallback, MediaAccessCallback,
-    PermissionPromptCallback, PermissionRequestResult,
+use std::sync::atomic::{
+    AtomicU64,
+    Ordering,
 };
-use tracing::{trace, warn};
+use std::sync::{
+    Arc,
+    Mutex,
+};
+
+use buffr_permissions::{
+    Capability,
+    Decision,
+    PermError,
+    Permissions,
+};
+use cef::{
+    ImplMediaAccessCallback,
+    ImplPermissionPromptCallback,
+    MediaAccessCallback,
+    PermissionPromptCallback,
+    PermissionRequestResult,
+};
+use tracing::{
+    trace,
+    warn,
+};
 
 // Re-export PromptOutcome from buffr-engine so existing
 // `buffr_cef::PromptOutcome` callers keep working without modification.

@@ -12,7 +12,9 @@
 //! unchanged.
 
 pub use buffr_modal::{
-    BridgeKeyCode as KeyCode, BridgeKeyState as KeyState, BridgeModifiers as Modifiers,
+    BridgeKeyCode as KeyCode,
+    BridgeKeyState as KeyState,
+    BridgeModifiers as Modifiers,
     BridgeScanCode as ScanCode,
 };
 // `BridgeKeyEvent` keeps its `new(...)` constructor; we don't need a
@@ -144,7 +146,10 @@ pub(super) fn scancode_from_winit_physical(physical: winit::keyboard::PhysicalKe
 /// xkb-style symbolic names wayr emits — the existing match arms in
 /// main.rs (`"Escape"`, `"Return"`, `"BackSpace"`, …) keep working.
 pub(super) fn key_code_from_winit_logical(logical: &winit::keyboard::Key) -> KeyCode {
-    use winit::keyboard::{Key, NamedKey};
+    use winit::keyboard::{
+        Key,
+        NamedKey,
+    };
     match logical {
         Key::Named(named) => {
             let name = match named {

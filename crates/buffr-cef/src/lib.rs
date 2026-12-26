@@ -60,16 +60,34 @@ pub mod permissions;
 pub mod view_source_scheme;
 
 pub use app::{
-    BuffrApp, device_scale_factor, force_renderer_accessibility_enabled, profile_paths,
-    set_device_scale_factor, set_force_renderer_accessibility,
+    BuffrApp,
+    device_scale_factor,
+    force_renderer_accessibility_enabled,
+    profile_paths,
+    set_device_scale_factor,
+    set_force_renderer_accessibility,
     take_scheduled_message_pump_delay_ms,
 };
 pub use audio::{
-    AudioEvent, AudioEventQueue, AudioState, AudioStateSink, any_audio_active, drain_audio_events,
-    new_audio_event_queue, new_audio_state_sink,
+    AudioEvent,
+    AudioEventQueue,
+    AudioState,
+    AudioStateSink,
+    any_audio_active,
+    drain_audio_events,
+    new_audio_event_queue,
+    new_audio_state_sink,
 };
-pub use backend::{CefBackend, CefEngineSinks};
-pub use host::{BrowserHost, ClipboardReader, Tab, TabSession};
+pub use backend::{
+    CefBackend,
+    CefEngineSinks,
+};
+pub use host::{
+    BrowserHost,
+    ClipboardReader,
+    Tab,
+    TabSession,
+};
 // HintStatus moved to buffr-engine in Phase 6b (#95). Re-exported here so
 // existing `buffr_cef::HintStatus` imports keep resolving without modification.
 pub use buffr_engine::HintStatus;
@@ -78,27 +96,55 @@ pub use buffr_engine::HintStatus;
 pub use buffr_engine::ProfilePaths;
 // Re-export unified types from buffr-engine so callers using `buffr_cef::TabId`
 // keep working without also importing buffr-engine directly.
-pub use buffr_engine::{BrowserEngine, TabId, TabSummary};
+pub use buffr_engine::{
+    BrowserEngine,
+    TabId,
+    TabSummary,
+};
 pub use new_tab::{
-    NEW_TAB_HTML_TEMPLATE, NEW_TAB_KEYBINDS_MARKER, NEW_TAB_SPLASH_ART_MARKER, NEW_TAB_URL,
+    NEW_TAB_HTML_TEMPLATE,
+    NEW_TAB_KEYBINDS_MARKER,
+    NEW_TAB_SPLASH_ART_MARKER,
+    NEW_TAB_URL,
     SETTINGS_URL,
 };
-pub use osr::{OsrFrame, OsrViewState, PopupFrameMap, SharedOsrFrame, SharedOsrViewState};
+pub use osr::{
+    OsrFrame,
+    OsrViewState,
+    PopupFrameMap,
+    SharedOsrFrame,
+    SharedOsrViewState,
+};
 // Popup types and helpers promoted to buffr-engine in Phase 6a (#95).
 // Re-exported here so existing `buffr_cef::PopupQueue` / `drain_popup_*`
 // imports keep resolving without modification.
 pub use buffr_engine::{
-    PopupCloseSink, PopupCreateSink, PopupCreated, PopupQueue, drain_popup_closes,
-    drain_popup_creates, drain_popup_targets, new_popup_close_sink, new_popup_create_sink,
+    PopupCloseSink,
+    PopupCreateSink,
+    PopupCreated,
+    PopupQueue,
+    drain_popup_closes,
+    drain_popup_creates,
+    drain_popup_targets,
+    new_popup_close_sink,
+    new_popup_create_sink,
     new_popup_queue,
 };
 pub use permissions::{
-    CefCallbackRegistry, PendingPermission, PromptOutcome, capabilities_for_media_mask,
+    CefCallbackRegistry,
+    PendingPermission,
+    PromptOutcome,
+    capabilities_for_media_mask,
     capabilities_for_request_mask,
-    drain_registry_with_defer as drain_permissions_registry_with_defer, enqueue_to_both,
-    next_resolve_id, precheck as precheck_permission,
+    drain_registry_with_defer as drain_permissions_registry_with_defer,
+    enqueue_to_both,
+    next_resolve_id,
+    precheck as precheck_permission,
 };
-pub use view_source_scheme::{register_buffr_src_handler_factory, register_buffr_src_scheme};
+pub use view_source_scheme::{
+    register_buffr_src_handler_factory,
+    register_buffr_src_scheme,
+};
 
 /// Pin the CEF runtime API version before any CEF entry point.
 ///

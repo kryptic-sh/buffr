@@ -33,7 +33,11 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use buffr_store::current_unix_time;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{
+    Connection,
+    OptionalExtension,
+    params,
+};
 use thiserror::Error;
 use tracing::trace;
 

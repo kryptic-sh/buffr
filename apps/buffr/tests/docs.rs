@@ -1,7 +1,10 @@
 //! Integration tests: `--completions` and `--man` print and exit without
 //! starting the browser.
 
-use std::process::{Command, Output};
+use std::process::{
+    Command,
+    Output,
+};
 
 use clap::CommandFactory;
 

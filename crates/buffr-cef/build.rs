@@ -21,9 +21,15 @@
 
 use std::{
     env,
-    fs::{self, File},
+    fs::{
+        self,
+        File,
+    },
     io,
-    path::{Path, PathBuf},
+    path::{
+        Path,
+        PathBuf,
+    },
 };
 
 fn main() {

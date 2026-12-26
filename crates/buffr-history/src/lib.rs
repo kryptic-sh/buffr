@@ -30,15 +30,34 @@
 //! omnibar ever needs to query mid-keystroke we'll switch to a
 //! connection pool (`r2d2_sqlite`) — not now.
 
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::path::{
+    Path,
+    PathBuf,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 use buffr_store::ts_to_dt;
-use jiff::{SignedDuration, Timestamp};
-use rusqlite::{Connection, OptionalExtension, params};
-use serde::{Deserialize, Serialize};
+use jiff::{
+    SignedDuration,
+    Timestamp,
+};
+use rusqlite::{
+    Connection,
+    OptionalExtension,
+    params,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
-use tracing::{debug, trace};
+use tracing::{
+    debug,
+    trace,
+};
 
 pub mod schema;
 

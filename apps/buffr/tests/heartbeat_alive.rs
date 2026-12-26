@@ -6,7 +6,10 @@ use std::process::Command;
 use tempfile::tempdir;
 
 mod common;
-use common::{supervisor_bin, write_script};
+use common::{
+    supervisor_bin,
+    write_script,
+};
 
 /// Write a script that:
 ///   1. Reads BUFFR_SUPERVISOR_SOCK and connects.

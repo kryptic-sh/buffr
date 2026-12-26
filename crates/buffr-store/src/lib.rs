@@ -28,7 +28,11 @@
 
 use std::path::Path;
 
-use rusqlite::{Connection, OpenFlags, params};
+use rusqlite::{
+    Connection,
+    OpenFlags,
+    params,
+};
 use thiserror::Error;
 
 /// Why [`apply`] gave up.

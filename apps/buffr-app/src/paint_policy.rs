@@ -11,12 +11,22 @@
 //! possible for the event-loop code that calls them.
 
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::{
+    Duration,
+    Instant,
+};
 
-use buffr_ui::{DOWNLOAD_NOTICE_HEIGHT, STATUSLINE_HEIGHT, TAB_STRIP_HEIGHT};
+use buffr_ui::{
+    DOWNLOAD_NOTICE_HEIGHT,
+    STATUSLINE_HEIGHT,
+    TAB_STRIP_HEIGHT,
+};
 
 use crate::chrome_paint::popup_bar_h_physical;
-use crate::{PRESENT_HISTORY_SIZE, PaintPolicy};
+use crate::{
+    PRESENT_HISTORY_SIZE,
+    PaintPolicy,
+};
 
 // ---------------------------------------------------------------------------
 // Group 1: Paint dispatch

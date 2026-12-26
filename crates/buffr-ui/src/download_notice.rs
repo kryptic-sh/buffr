@@ -26,7 +26,11 @@
 //! - `Completed` → `OK `
 //! - `Failed`    → `X `
 
-use crate::{fill_rect, font, truncate_to_width};
+use crate::{
+    fill_rect,
+    font,
+    truncate_to_width,
+};
 
 /// Strip height in pixels. 2 px accent + 6 px top pad + 14 px glyph
 /// row + 6 px bottom pad = 28.  Chosen as half of

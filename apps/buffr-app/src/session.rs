@@ -22,11 +22,23 @@
 //! clean shutdown it writes the live tab list. `--list-session`
 //! prints the saved file's resolved entries to stdout and exits.
 
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 
-use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
-use tracing::{info, warn};
+use anyhow::{
+    Context,
+    Result,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
+use tracing::{
+    info,
+    warn,
+};
 
 /// On-disk session schema version. Bump on incompatible changes.
 pub const SCHEMA_VERSION: u32 = 1;

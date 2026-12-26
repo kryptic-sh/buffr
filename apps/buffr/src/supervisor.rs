@@ -18,8 +18,14 @@
 
 use std::ffi::OsString;
 use std::path::Path;
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::sync::mpsc::{
+    Receiver,
+    RecvTimeoutError,
+};
+use std::time::{
+    Duration,
+    Instant,
+};
 
 /// Events the heartbeat listener thread sends back to the main loop.
 pub enum HeartbeatEvent {

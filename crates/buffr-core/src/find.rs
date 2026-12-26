@@ -17,7 +17,10 @@
 //! results are idempotent — only the latest update matters for the
 //! statusline. Older ticks are dropped silently.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 /// Snapshot of the most recent CEF find callback. CEF emits these as
 /// a stream during a search; consumers care about the latest only.

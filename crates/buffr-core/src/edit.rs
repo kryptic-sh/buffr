@@ -43,9 +43,15 @@
 //! - Per-frame drain of `EditSession::take_content_change()` → DOM update.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
 
 /// Sentinel that prefixes every edit-mode console message.

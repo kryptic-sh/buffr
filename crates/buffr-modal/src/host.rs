@@ -8,7 +8,10 @@
 //! never blocks on either clipboard or intent fan-out.
 
 use hjkl_buffer::Viewport;
-use hjkl_engine::{CursorShape, Host};
+use hjkl_engine::{
+    CursorShape,
+    Host,
+};
 use std::time::Instant;
 
 /// Buffer identifier in buffr's tab manager. Opaque — host owns the

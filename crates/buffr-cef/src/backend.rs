@@ -10,8 +10,13 @@ use std::sync::Arc;
 
 use buffr_config::DownloadsConfig;
 use buffr_core::{
-    DownloadNoticeQueue, EditEventSink, FindResultSink,
-    hint::{HintAlphabet, HintEventSink},
+    DownloadNoticeQueue,
+    EditEventSink,
+    FindResultSink,
+    hint::{
+        HintAlphabet,
+        HintEventSink,
+    },
     telemetry::UsageCounters,
 };
 use buffr_downloads::Downloads;
@@ -19,12 +24,25 @@ use buffr_history::History;
 use buffr_permissions::Permissions;
 use buffr_zoom::ZoomStore;
 
-use buffr_engine::{Backend, BackendOpenOptions, BrowserEngine, NewTabHtmlProvider};
+use buffr_engine::{
+    Backend,
+    BackendOpenOptions,
+    BrowserEngine,
+    NewTabHtmlProvider,
+};
 
 use crate::{
-    BrowserHost, BuffrApp, cef_initialize, cef_shutdown, delete_all_cookies, do_message_loop_work,
-    execute_subprocess, load_cef_library, register_buffr_src_handler_factory,
-    set_device_scale_factor, set_force_renderer_accessibility,
+    BrowserHost,
+    BuffrApp,
+    cef_initialize,
+    cef_shutdown,
+    delete_all_cookies,
+    do_message_loop_work,
+    execute_subprocess,
+    load_cef_library,
+    register_buffr_src_handler_factory,
+    set_device_scale_factor,
+    set_force_renderer_accessibility,
     take_scheduled_message_pump_delay_ms,
 };
 

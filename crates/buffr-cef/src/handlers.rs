@@ -25,29 +25,69 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 use buffr_config::DownloadsConfig;
-use buffr_downloads::{DownloadStatus, Downloads};
-use buffr_history::{History, Transition};
-use buffr_permissions::{Decision, Permissions};
+use buffr_downloads::{
+    DownloadStatus,
+    Downloads,
+};
+use buffr_history::{
+    History,
+    Transition,
+};
+use buffr_permissions::{
+    Decision,
+    Permissions,
+};
 use buffr_zoom::ZoomStore;
 
-use crate::audio::{AudioEventQueue, AudioStateSink, BuffrAudioHandler};
+use crate::audio::{
+    AudioEventQueue,
+    AudioStateSink,
+    BuffrAudioHandler,
+};
 use crate::permissions::{
-    PendingPermission, capabilities_for_media_mask, capabilities_for_request_mask, precheck,
+    PendingPermission,
+    capabilities_for_media_mask,
+    capabilities_for_request_mask,
+    precheck,
 };
 use buffr_core::console_nonce::ConsoleNonces;
 use buffr_core::context_menu::{
-    CONTEXT_MENU_REQUEST_QUEUE_CAP, ContextMenuRequest, ContextMenuSink, ContextMenuTarget,
+    CONTEXT_MENU_REQUEST_QUEUE_CAP,
+    ContextMenuRequest,
+    ContextMenuSink,
+    ContextMenuTarget,
     build_model,
 };
-use buffr_core::download_notice::{DownloadNotice, DownloadNoticeKind, DownloadNoticeQueue, push};
-use buffr_core::edit::{EditEventSink, build_inject_script as build_edit_inject_script};
-use buffr_core::find::{FindResult, FindResultSink};
-use buffr_core::hint::{HintEventSink, parse_console_event};
+use buffr_core::download_notice::{
+    DownloadNotice,
+    DownloadNoticeKind,
+    DownloadNoticeQueue,
+    push,
+};
+use buffr_core::edit::{
+    EditEventSink,
+    build_inject_script as build_edit_inject_script,
+};
+use buffr_core::find::{
+    FindResult,
+    FindResultSink,
+};
+use buffr_core::hint::{
+    HintEventSink,
+    parse_console_event,
+};
 use buffr_core::scripts::MEDIA_PROBE_INIT_JS;
-use buffr_core::telemetry::{KEY_DOWNLOADS_COMPLETED, KEY_PAGES_LOADED, UsageCounters};
+use buffr_core::telemetry::{
+    KEY_DOWNLOADS_COMPLETED,
+    KEY_PAGES_LOADED,
+    UsageCounters,
+};
 // `wrap_client!` / `wrap_load_handler!` / `wrap_display_handler!` /
 // `wrap_download_handler!` expand to references to bare `Client`,
 // `WrapClient`, `ImplClient`, `LoadHandler`, `DownloadHandler`, etc.,
@@ -56,7 +96,12 @@ use buffr_core::telemetry::{KEY_DOWNLOADS_COMPLETED, KEY_PAGES_LOADED, UsageCoun
 use cef::*;
 
 use buffr_core::cursor::SharedCursorState;
-use buffr_core::favicon::{FaviconEnabled, FaviconSink, FaviconUpdate, favicon_is_enabled};
+use buffr_core::favicon::{
+    FaviconEnabled,
+    FaviconSink,
+    FaviconUpdate,
+    favicon_is_enabled,
+};
 
 /// True when `url` targets the internal server — directly, or via the
 /// `buffr-src:` wrapper "View Page Source" puts around the loopback URL.
@@ -84,12 +129,30 @@ type CefCursorArg = cef::sys::cef_cursor_handle_t;
 #[cfg(target_os = "macos")]
 type CefCursorArg = *mut u8;
 use crate::osr::{
-    OsrFrame, OsrViewState, PENDING_POPUP_ALLOC_CAP, POPUP_ALLOC_TTL, PendingPopupAllocQueue,
-    PopupAlloc, PopupFrameMap, SharedOsrViewState, take_fresh_alloc,
+    OsrFrame,
+    OsrViewState,
+    PENDING_POPUP_ALLOC_CAP,
+    POPUP_ALLOC_TTL,
+    PendingPopupAllocQueue,
+    PopupAlloc,
+    PopupFrameMap,
+    SharedOsrViewState,
+    take_fresh_alloc,
 };
-use crate::{PopupCloseSink, PopupCreateSink, PopupCreated, PopupQueue};
-use buffr_core::open_finder::{OsSpawn, open_path};
-use buffr_engine::popup::{PopupFocus, PopupTarget};
+use crate::{
+    PopupCloseSink,
+    PopupCreateSink,
+    PopupCreated,
+    PopupQueue,
+};
+use buffr_core::open_finder::{
+    OsSpawn,
+    open_path,
+};
+use buffr_engine::popup::{
+    PopupFocus,
+    PopupTarget,
+};
 
 // ── Console-message logging policy (L34) ────────────────────────────────────
 

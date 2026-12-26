@@ -5,7 +5,11 @@ use std::process::Command;
 use tempfile::tempdir;
 
 mod common;
-use common::{crasher_script, supervisor_bin, write_script};
+use common::{
+    crasher_script,
+    supervisor_bin,
+    write_script,
+};
 
 #[test]
 fn three_crashes_in_window_halts_supervisor_nonzero() {

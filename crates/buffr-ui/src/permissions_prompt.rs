@@ -17,7 +17,10 @@
 //! +---------------------------------------------------------------+
 //! ```
 
-use crate::{font, truncate_to_width};
+use crate::{
+    font,
+    truncate_to_width,
+};
 
 /// Content height in pixels. Two text rows with padding.
 pub const PERMISSIONS_PROMPT_HEIGHT: u32 = 60;

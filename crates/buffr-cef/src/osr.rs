@@ -39,16 +39,31 @@
 //! - found in `popup_frames` → use that pair
 //! - unknown → skip with a trace log
 
-use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::collections::{
+    HashMap,
+    VecDeque,
+};
+use std::sync::atomic::{
+    AtomicBool,
+    AtomicI32,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 use cef::*;
 
 // Re-export the engine-agnostic OSR types so all cef-internal code and
 // the apps layer can import them from one place without a direct
 // `buffr_engine` dep.
-pub use buffr_engine::{OsrFrame, OsrViewState, SharedOsrFrame, SharedOsrViewState};
+pub use buffr_engine::{
+    OsrFrame,
+    OsrViewState,
+    SharedOsrFrame,
+    SharedOsrViewState,
+};
 
 /// Map of popup browser OSR state, keyed by CEF `browser.identifier()`.
 /// Shared between `BrowserHost` (which inserts/removes entries) and

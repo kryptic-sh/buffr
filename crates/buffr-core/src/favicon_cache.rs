@@ -19,9 +19,17 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
+use rusqlite::{
+    Connection,
+    OpenFlags,
+    OptionalExtension,
+    params,
+};
 use thiserror::Error;
-use tracing::{debug, trace};
+use tracing::{
+    debug,
+    trace,
+};
 
 /// Largest favicon edge we are willing to reconstruct from the cache
 /// DB. Real favicons top out around 256px; anything larger is a

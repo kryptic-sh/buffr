@@ -10,7 +10,10 @@
 //! [`crate::engine::Engine::set_mode`] at the same point — see the
 //! design note at the top of `engine.rs`.
 
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 
 /// Page-mode FSM states. Distinct from the status-line mode summary —
 /// `PageMode` is what the keymap trie dispatches against.

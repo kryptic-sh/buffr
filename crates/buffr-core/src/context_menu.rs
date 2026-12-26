@@ -9,7 +9,10 @@
 //! via [`BrowserHost::drain_context_menu_requests`].
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 // ── CEF bit-flag constants (from cef::sys / cef-dll-sys) ─────────────────────
 

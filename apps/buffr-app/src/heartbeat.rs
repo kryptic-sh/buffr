@@ -55,11 +55,21 @@ mod inner {
     use std::io::Write;
     use std::os::unix::net::UnixStream;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::atomic::{
+        AtomicBool,
+        AtomicU64,
+        Ordering,
+    };
     use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::{
+        Duration,
+        Instant,
+    };
 
-    use super::{HEARTBEAT_INTERVAL, UI_LIVENESS_TIMEOUT};
+    use super::{
+        HEARTBEAT_INTERVAL,
+        UI_LIVENESS_TIMEOUT,
+    };
 
     /// Env var the supervisor passes to the child with the UDS path.
     pub const SUPERVISOR_SOCK_ENV: &str = "BUFFR_SUPERVISOR_SOCK";
@@ -612,11 +622,21 @@ mod inner {
 mod inner {
     use std::io::Write;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::atomic::{
+        AtomicBool,
+        AtomicU64,
+        Ordering,
+    };
     use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::{
+        Duration,
+        Instant,
+    };
 
-    use super::{HEARTBEAT_INTERVAL, UI_LIVENESS_TIMEOUT};
+    use super::{
+        HEARTBEAT_INTERVAL,
+        UI_LIVENESS_TIMEOUT,
+    };
 
     pub const SUPERVISOR_PIPE_ENV: &str = "BUFFR_SUPERVISOR_PIPE";
 
@@ -631,9 +651,14 @@ mod inner {
     impl Heartbeat {
         pub fn try_connect() -> Option<Self> {
             use std::os::windows::io::FromRawHandle;
-            use windows_sys::Win32::Foundation::{GENERIC_WRITE, INVALID_HANDLE_VALUE};
+            use windows_sys::Win32::Foundation::{
+                GENERIC_WRITE,
+                INVALID_HANDLE_VALUE,
+            };
             use windows_sys::Win32::Storage::FileSystem::{
-                CreateFileW, FILE_SHARE_NONE, OPEN_EXISTING,
+                CreateFileW,
+                FILE_SHARE_NONE,
+                OPEN_EXISTING,
             };
 
             let path = match std::env::var(SUPERVISOR_PIPE_ENV) {

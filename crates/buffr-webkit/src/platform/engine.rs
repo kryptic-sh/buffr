@@ -4,33 +4,72 @@
 //! Tab state is read from the shared `Arc<Mutex<EngineState>>`.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::atomic::{
+    AtomicBool,
+    AtomicU64,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+    mpsc,
+};
 
 use buffr_core::cursor::SharedCursorState;
 use buffr_core::edit::EditEventSink;
 use buffr_core::hint::{
-    DEFAULT_HINT_ALPHABET, DEFAULT_HINT_SELECTORS, HintAlphabet, HintConsoleEvent, HintSession,
-    build_inject_script, take_hint_event,
+    DEFAULT_HINT_ALPHABET,
+    DEFAULT_HINT_SELECTORS,
+    HintAlphabet,
+    HintConsoleEvent,
+    HintSession,
+    build_inject_script,
+    take_hint_event,
 };
 use buffr_downloads::Downloads;
 use buffr_engine::{
-    BackendOpenOptions, BrowserEngine, ClipboardRead, ContextMenuRequest, EngineError, HintAction,
-    HintStatus, MouseButton, NeutralKeyEvent, NewTabHtmlProvider, OsrFrame, OsrViewState,
-    PromptOutcome, SharedOsrFrame, SharedOsrViewState, TabId, TabSummary,
+    BackendOpenOptions,
+    BrowserEngine,
+    ClipboardRead,
+    ContextMenuRequest,
+    EngineError,
+    HintAction,
+    HintStatus,
+    MouseButton,
+    NeutralKeyEvent,
+    NewTabHtmlProvider,
+    OsrFrame,
+    OsrViewState,
+    PromptOutcome,
+    SharedOsrFrame,
+    SharedOsrViewState,
+    TabId,
+    TabSummary,
     engine_id::EngineId,
     internal_server::InternalServer,
     permissions::PermissionsQueue,
     popup::{
-        PopupCloseSink, PopupCreateSink, PopupQueue, new_popup_close_sink, new_popup_create_sink,
+        PopupCloseSink,
+        PopupCreateSink,
+        PopupQueue,
+        new_popup_close_sink,
+        new_popup_create_sink,
     },
 };
 
 use super::runtime::WpePermissionRequestPtr;
 
 use super::error::WebKitError;
-use super::runtime::{WpeAudioEventQueue, WpeContextMenuSink};
-use super::worker::{Command, WorkerHandle, WpeKeyEvent, spawn};
+use super::runtime::{
+    WpeAudioEventQueue,
+    WpeContextMenuSink,
+};
+use super::worker::{
+    Command,
+    WorkerHandle,
+    WpeKeyEvent,
+    spawn,
+};
 
 // ── WebKitEngine ──────────────────────────────────────────────────────────────
 
@@ -1537,7 +1576,10 @@ impl BrowserEngine for WebKitEngine {
     }
 
     fn clipboard_set_text(&self, text: &str) -> bool {
-        use hjkl_clipboard::{MimeType, Selection};
+        use hjkl_clipboard::{
+            MimeType,
+            Selection,
+        };
         let Some(reader) = self.clipboard_reader.as_ref() else {
             return false;
         };
@@ -2007,7 +2049,11 @@ mod tests {
     /// the wrapper will fail the test before it reaches production.
     #[test]
     fn ucm_object_payloads_are_json_stringified() {
-        use super::super::runtime::{AUDIO_BRIDGE_JS, CURSOR_BRIDGE_JS, FAVICON_BRIDGE_JS};
+        use super::super::runtime::{
+            AUDIO_BRIDGE_JS,
+            CURSOR_BRIDGE_JS,
+            FAVICON_BRIDGE_JS,
+        };
         for (name, src) in [
             ("buffrCursor", CURSOR_BRIDGE_JS),
             ("buffrAudio", AUDIO_BRIDGE_JS),

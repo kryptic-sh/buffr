@@ -10,8 +10,14 @@
 //! age rather than by user acknowledgement.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::{
+    Arc,
+    Mutex,
+};
+use std::time::{
+    Duration,
+    Instant,
+};
 
 /// One download notification surfaced in the chrome strip.
 #[derive(Debug, Clone)]

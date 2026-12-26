@@ -13,7 +13,10 @@
 //! `crate::adapter`. Only the source struct is owned here.
 
 use crate::adapter::chord_from_parts;
-use crate::key::{KeyChord, Modifiers};
+use crate::key::{
+    KeyChord,
+    Modifiers,
+};
 
 // ── Bridge types (mirror wayr::keyboard) ────────────────────────────────────
 
@@ -143,7 +146,10 @@ fn modifiers_to_internal(m: BridgeModifiers) -> Modifiers {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::key::{Key, NamedKey};
+    use crate::key::{
+        Key,
+        NamedKey,
+    };
 
     fn ev(text: Option<&str>, named: &str, mods: BridgeModifiers) -> KeyEvent {
         KeyEvent::new(

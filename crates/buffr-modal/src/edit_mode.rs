@@ -9,8 +9,19 @@
 //! sans CEF, which keeps the integration testable without a browser.
 
 use crate::host::BuffrHost;
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use hjkl_engine::{Editor, Modifiers, PlannedInput, SpecialKey, VimMode, types::Options};
+use crossterm::event::{
+    KeyCode,
+    KeyEvent,
+    KeyModifiers,
+};
+use hjkl_engine::{
+    Editor,
+    Modifiers,
+    PlannedInput,
+    SpecialKey,
+    VimMode,
+    types::Options,
+};
 use hjkl_vim::VimEditorExt;
 use std::sync::Arc;
 
@@ -232,7 +243,11 @@ mod tests {
     fn feed_planned_round_trip() {
         // Stage 2: feed_planned bypasses crossterm; same FSM result.
         // Type `i`, `H`, `i`, Esc → content starts with "Hi".
-        use hjkl_engine::{Modifiers, PlannedInput, SpecialKey};
+        use hjkl_engine::{
+            Modifiers,
+            PlannedInput,
+            SpecialKey,
+        };
         let empty_mods = Modifiers::default();
         let mut s = EditSession::new("");
         // `i` → enter insert mode

@@ -21,13 +21,22 @@
 //! always re-run `--check-for-updates` and see the same release flag
 //! up; subsequent reads (`check_cached`) honor the dismiss.
 
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use jiff::{SignedDuration, Timestamp};
+use jiff::{
+    SignedDuration,
+    Timestamp,
+};
 use semver::Version;
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
 
 // `UpdateConfig` is defined in `buffr-config` (the [updates] section
@@ -330,7 +339,10 @@ fn write_cache(path: &Path, cache: &CacheFile) -> Result<(), UpdateError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, Mutex as StdMutex};
+    use std::sync::{
+        Arc,
+        Mutex as StdMutex,
+    };
     use tempfile::TempDir;
 
     /// Regression (H4): `UpdateChecker::new` seeds `current` from this

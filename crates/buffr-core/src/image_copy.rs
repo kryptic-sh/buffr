@@ -19,8 +19,16 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
-use hjkl_clipboard::{Clipboard, ClipboardError, MimeType, Selection};
-use std::io::{Cursor, Read};
+use hjkl_clipboard::{
+    Clipboard,
+    ClipboardError,
+    MimeType,
+    Selection,
+};
+use std::io::{
+    Cursor,
+    Read,
+};
 use std::time::Duration;
 
 const FETCH_TIMEOUT_CONNECT: Duration = Duration::from_secs(5);

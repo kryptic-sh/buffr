@@ -9,8 +9,14 @@
 //! caches the bitmap by browser id so the tab strip can blit it.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{
+    AtomicBool,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 /// One decoded favicon, ready to blit. `pixels` is BGRA `u32` packed
 /// (`0xAA_RR_GG_BB` after the BGRA → ARGB swap during decode), `len ==

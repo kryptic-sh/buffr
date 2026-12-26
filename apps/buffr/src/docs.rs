@@ -3,10 +3,19 @@
 //! They describe the whole command line a user types: the supervisor's own
 //! flags, and the browser's, which it forwards to `buffr-app`.
 
-use std::io::{self, Write};
+use std::io::{
+    self,
+    Write,
+};
 
-use clap::builder::{Resettable, StyledStr};
-use clap::{Command, CommandFactory};
+use clap::builder::{
+    Resettable,
+    StyledStr,
+};
+use clap::{
+    Command,
+    CommandFactory,
+};
 use clap_complete::Shell;
 
 use crate::Cli;

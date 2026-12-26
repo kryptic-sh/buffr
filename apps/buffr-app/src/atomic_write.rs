@@ -6,7 +6,10 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{
+    Context,
+    Result,
+};
 use serde::Serialize;
 
 /// Atomically write `value` as pretty JSON to `path`. Parent dir is

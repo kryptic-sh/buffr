@@ -50,17 +50,45 @@ pub mod wayr_adapter;
 #[cfg(feature = "bridge")]
 pub mod bridge_adapter;
 
-pub use actions::{PageAction, PageMode};
+pub use actions::{
+    PageAction,
+    PageMode,
+};
 pub use edit_mode::EditSession;
-pub use engine::{DEFAULT_TIMEOUT, EditModeStep, Engine, Step};
-pub use host::{BuffrEditIntent, BuffrHost};
-pub use key::{Key, KeyChord, Modifiers, NamedKey, ParseError, parse_key, parse_keys};
-pub use keymap::{BindError, Keymap, Lookup};
+pub use engine::{
+    DEFAULT_TIMEOUT,
+    EditModeStep,
+    Engine,
+    Step,
+};
+pub use host::{
+    BuffrEditIntent,
+    BuffrHost,
+};
+pub use key::{
+    Key,
+    KeyChord,
+    Modifiers,
+    NamedKey,
+    ParseError,
+    parse_key,
+    parse_keys,
+};
+pub use keymap::{
+    BindError,
+    Keymap,
+    Lookup,
+};
 
 // Re-export hjkl_engine types needed by the winit key-routing path in
 // `apps/buffr/src/main.rs`. `buffr-modal` owns the hjkl_engine dep so
 // the app binary doesn't need its own direct dependency.
-pub use hjkl_engine::{Modifiers as EngineModifiers, PlannedInput, SpecialKey, VimMode};
+pub use hjkl_engine::{
+    Modifiers as EngineModifiers,
+    PlannedInput,
+    SpecialKey,
+    VimMode,
+};
 
 #[cfg(feature = "winit")]
 pub use winit_adapter::{
@@ -76,8 +104,11 @@ pub use wayr_adapter::{
 
 #[cfg(feature = "bridge")]
 pub use bridge_adapter::{
-    BridgeModifiers, KeyCode as BridgeKeyCode, KeyEvent as BridgeKeyEvent,
-    KeyState as BridgeKeyState, ScanCode as BridgeScanCode,
+    BridgeModifiers,
+    KeyCode as BridgeKeyCode,
+    KeyEvent as BridgeKeyEvent,
+    KeyState as BridgeKeyState,
+    ScanCode as BridgeScanCode,
     key_event_to_chord as bridge_key_event_to_chord,
     key_event_to_chord_with_repeat as bridge_key_event_to_chord_with_repeat,
 };

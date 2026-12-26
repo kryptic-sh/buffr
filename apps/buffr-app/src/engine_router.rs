@@ -26,8 +26,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use buffr_engine::{BrowserEngine, EngineId};
-use globset::{Glob, GlobMatcher};
+use buffr_engine::{
+    BrowserEngine,
+    EngineId,
+};
+use globset::{
+    Glob,
+    GlobMatcher,
+};
 use thiserror::Error;
 use url::Url;
 
@@ -350,11 +356,22 @@ mod tests {
     use std::sync::Mutex;
 
     use buffr_engine::{
-        EngineError, MouseButton, NeutralKeyEvent, OsrFrame, OsrViewState, SharedOsrFrame,
-        SharedOsrViewState, TabId, TabSummary,
+        EngineError,
+        MouseButton,
+        NeutralKeyEvent,
+        OsrFrame,
+        OsrViewState,
+        SharedOsrFrame,
+        SharedOsrViewState,
+        TabId,
+        TabSummary,
         popup::{
-            PopupCloseSink, PopupCreateSink, PopupQueue, new_popup_close_sink,
-            new_popup_create_sink, new_popup_queue,
+            PopupCloseSink,
+            PopupCreateSink,
+            PopupQueue,
+            new_popup_close_sink,
+            new_popup_create_sink,
+            new_popup_queue,
         },
     };
 

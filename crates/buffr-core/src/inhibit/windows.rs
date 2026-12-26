@@ -21,16 +21,28 @@
 
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, Ordering},
+    atomic::{
+        AtomicBool,
+        Ordering,
+    },
     mpsc,
 };
 
 use windows_sys::Win32::System::Power::{
-    ES_CONTINUOUS, ES_DISPLAY_REQUIRED, EXECUTION_STATE, SetThreadExecutionState,
+    ES_CONTINUOUS,
+    ES_DISPLAY_REQUIRED,
+    EXECUTION_STATE,
+    SetThreadExecutionState,
 };
 
-use super::{IdleInhibitor, InhibitError};
-use crate::inhibit::worker::{InhibitCmd, WorkerInhibitor};
+use super::{
+    IdleInhibitor,
+    InhibitError,
+};
+use crate::inhibit::worker::{
+    InhibitCmd,
+    WorkerInhibitor,
+};
 
 // ── Constructor ───────────────────────────────────────────────────────────────
 

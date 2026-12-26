@@ -38,9 +38,19 @@
 //! returns `EditModeStep::PassThrough(chord)`. Real wiring lands
 //! when `hjkl_engine::Host` extraction ships upstream.
 
-use crate::actions::{PageAction, PageMode};
-use crate::key::{Key, KeyChord, NamedKey};
-use crate::keymap::{Keymap, Lookup};
+use crate::actions::{
+    PageAction,
+    PageMode,
+};
+use crate::key::{
+    Key,
+    KeyChord,
+    NamedKey,
+};
+use crate::keymap::{
+    Keymap,
+    Lookup,
+};
 use std::time::Duration;
 
 /// Default ambiguity timeout (vim's `&timeoutlen`).
@@ -320,7 +330,10 @@ fn apply_count(action: PageAction, count: u32) -> PageAction {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::key::{parse_key, parse_keys};
+    use crate::key::{
+        parse_key,
+        parse_keys,
+    };
 
     fn engine_with(bindings: &[(PageMode, &str, PageAction)]) -> Engine {
         let mut km = Keymap::new();

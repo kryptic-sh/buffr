@@ -17,7 +17,11 @@
 
 use libfuzzer_sys::fuzz_target;
 
-use buffr_core::{edit, hint, media_probe};
+use buffr_core::{
+    edit,
+    hint,
+    media_probe,
+};
 
 /// Stand-in for a live per-load nonce. Any fixed 32-hex-char value works
 /// — the parsers only ever compare it for equality.

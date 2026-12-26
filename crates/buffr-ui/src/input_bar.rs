@@ -29,7 +29,10 @@
 //! A bitmap fallback activates when no suitable system font is found.
 
 use crate::font;
-use crate::{STATUSLINE_HEIGHT, fill_rect};
+use crate::{
+    STATUSLINE_HEIGHT,
+    fill_rect,
+};
 
 /// Input strip height in pixels. Slightly taller than the statusline
 /// so it reads as a separate UI affordance — and so the glyph row

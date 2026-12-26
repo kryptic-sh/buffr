@@ -8,7 +8,10 @@
 //! Phase 6a (#95): moved from `buffr_cef::lib`.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 // Re-export `PopupCreated` from `tab` so callers can use one import path.
 pub use crate::tab::PopupCreated;

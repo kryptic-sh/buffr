@@ -11,7 +11,11 @@
 //! `art.txt` lives in `buffr-cli`, whose `--help` banner it also is.
 
 use buffr_cli::ART;
-use hjkl_splash::{CellKind, Layout, Splash};
+use hjkl_splash::{
+    CellKind,
+    Layout,
+    Splash,
+};
 
 const ROWS: u16 = 5;
 const COLS: u16 = 41;

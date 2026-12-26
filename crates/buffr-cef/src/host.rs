@@ -17,9 +17,19 @@
 //! `was_hidden(true)` on the previous and `was_hidden(false)` +
 //! `set_focus(true)` on the next. See `docs/site/multi-tab.md`.
 
-use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::collections::{
+    HashMap,
+    VecDeque,
+};
+use std::sync::atomic::{
+    AtomicBool,
+    AtomicU64,
+    Ordering,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 use buffr_engine::internal_server::InternalServer;
 
@@ -31,36 +41,81 @@ use buffr_zoom::ZoomStore;
 use std::path::Path;
 
 use cef::{
-    BrowserSettings, CefString, CefStringUtf16, ImplBrowser, ImplBrowserHost, ImplFrame,
-    WindowInfo, browser_host_create_browser_sync,
+    BrowserSettings,
+    CefString,
+    CefStringUtf16,
+    ImplBrowser,
+    ImplBrowserHost,
+    ImplFrame,
+    WindowInfo,
+    browser_host_create_browser_sync,
 };
-use tracing::{info, warn};
+use tracing::{
+    info,
+    warn,
+};
 
 use crate::audio::{
-    AudioEventQueue, AudioStateSink, any_audio_active as audio_any_active,
-    drain_audio_events as audio_drain_events, new_audio_event_queue, new_audio_state_sink,
+    AudioEventQueue,
+    AudioStateSink,
+    any_audio_active as audio_any_active,
+    drain_audio_events as audio_drain_events,
+    new_audio_event_queue,
+    new_audio_state_sink,
 };
 use crate::handlers;
 use crate::osr::{
-    OsrFrame, OsrViewState, PendingPopupAllocQueue, PopupFrameMap, SharedOsrFrame,
-    SharedOsrViewState, make_osr_paint_handler, new_pending_popup_alloc_queue,
+    OsrFrame,
+    OsrViewState,
+    PendingPopupAllocQueue,
+    PopupFrameMap,
+    SharedOsrFrame,
+    SharedOsrViewState,
+    make_osr_paint_handler,
+    new_pending_popup_alloc_queue,
 };
 use crate::{
-    PopupCloseSink, PopupCreateSink, PopupQueue, new_popup_close_sink, new_popup_create_sink,
+    PopupCloseSink,
+    PopupCreateSink,
+    PopupQueue,
+    new_popup_close_sink,
+    new_popup_create_sink,
     new_popup_queue,
 };
 use buffr_core::CoreError;
-use buffr_core::context_menu::{ContextMenuRequest, ContextMenuSink, new_context_menu_sink};
-use buffr_core::cursor::{CursorState, SharedCursorState};
+use buffr_core::context_menu::{
+    ContextMenuRequest,
+    ContextMenuSink,
+    new_context_menu_sink,
+};
+use buffr_core::cursor::{
+    CursorState,
+    SharedCursorState,
+};
 use buffr_core::download_notice::DownloadNoticeQueue;
 use buffr_core::edit::EditEventSink;
-use buffr_core::favicon::{FaviconEnabled, FaviconSink, new_favicon_enabled, new_favicon_sink};
+use buffr_core::favicon::{
+    FaviconEnabled,
+    FaviconSink,
+    new_favicon_enabled,
+    new_favicon_sink,
+};
 use buffr_core::find::FindResultSink;
 use buffr_core::hint::{
-    DEFAULT_HINT_SELECTORS, HintAlphabet, HintEventSink, HintSession, build_inject_script,
+    DEFAULT_HINT_SELECTORS,
+    HintAlphabet,
+    HintEventSink,
+    HintSession,
+    build_inject_script,
 };
-use buffr_core::telemetry::{KEY_TABS_OPENED, UsageCounters};
-use buffr_engine::{HintAction, HintStatus};
+use buffr_core::telemetry::{
+    KEY_TABS_OPENED,
+    UsageCounters,
+};
+use buffr_engine::{
+    HintAction,
+    HintStatus,
+};
 
 // `HostMode` removed: every platform now runs OSR. CEF paints into a
 // shared bitmap, the wgpu present layer composites it under buffr's
@@ -78,7 +133,10 @@ pub struct TabSession {
 
 // Bring neutral TabId + TabSummary into scope. These replace the
 // previously-local definitions; all host.rs code uses them via this import.
-use buffr_engine::{TabId, TabSummary};
+use buffr_engine::{
+    TabId,
+    TabSummary,
+};
 
 /// User-facing prefix for "view source" navigations. `buffr-src:` URLs
 /// are now served by the custom CEF scheme handler in
@@ -413,7 +471,10 @@ impl ClipboardReader {
     /// fails. Must be called off the CEF UI thread to avoid the
     /// Wayland self-deadlock when Chromium owns the selection.
     pub fn read_text(&self) -> Option<String> {
-        use hjkl_clipboard::{MimeType, Selection};
+        use hjkl_clipboard::{
+            MimeType,
+            Selection,
+        };
         match self.0.get(Selection::Clipboard, MimeType::Text) {
             Ok(bytes) => String::from_utf8(bytes).ok().filter(|s| !s.is_empty()),
             Err(err) => {
@@ -2486,7 +2547,10 @@ impl BrowserHost {
     }
 
     pub fn clipboard_text(&self) -> Option<String> {
-        use hjkl_clipboard::{MimeType, Selection};
+        use hjkl_clipboard::{
+            MimeType,
+            Selection,
+        };
         let cb = self.clipboard.as_ref()?;
         match cb.get(Selection::Clipboard, MimeType::Text) {
             Ok(bytes) => match String::from_utf8(bytes) {
@@ -2509,7 +2573,10 @@ impl BrowserHost {
     /// so both yanks land on the same `+` register rather than
     /// Chromium's internal one.
     pub fn clipboard_set_text(&self, text: &str) -> bool {
-        use hjkl_clipboard::{MimeType, Selection};
+        use hjkl_clipboard::{
+            MimeType,
+            Selection,
+        };
         let Some(cb) = self.clipboard.as_ref() else {
             return false;
         };

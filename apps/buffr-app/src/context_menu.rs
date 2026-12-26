@@ -32,8 +32,15 @@ pub(crate) fn build_context_menu_items_from_neutral(
     is_loading: bool,
 ) -> Vec<ContextMenuItem> {
     use buffr_core::context_menu::{
-        MEDIATYPE_AUDIO, MEDIATYPE_IMAGE, MEDIATYPE_NONE, MEDIATYPE_VIDEO, TYPEFLAG_EDITABLE,
-        TYPEFLAG_LINK, TYPEFLAG_MEDIA, TYPEFLAG_PAGE, TYPEFLAG_SELECTION,
+        MEDIATYPE_AUDIO,
+        MEDIATYPE_IMAGE,
+        MEDIATYPE_NONE,
+        MEDIATYPE_VIDEO,
+        TYPEFLAG_EDITABLE,
+        TYPEFLAG_LINK,
+        TYPEFLAG_MEDIA,
+        TYPEFLAG_PAGE,
+        TYPEFLAG_SELECTION,
     };
     use buffr_engine::types::MediaType;
 

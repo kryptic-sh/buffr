@@ -14,7 +14,11 @@
 
 #[cfg(any(feature = "wayr", feature = "bridge"))]
 use crate::key::NamedKey;
-use crate::key::{Key, KeyChord, Modifiers};
+use crate::key::{
+    Key,
+    KeyChord,
+    Modifiers,
+};
 
 /// Build a `Char` chord from one composed codepoint and the held
 /// modifiers, applying the two normalisations every adapter needs:

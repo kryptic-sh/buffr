@@ -7,7 +7,10 @@
 //! into CEF's — and the two halves are easier to keep consistent when
 //! they sit together.
 
-use crate::windowing::{CursorIcon, Modifiers};
+use crate::windowing::{
+    CursorIcon,
+    Modifiers,
+};
 
 // ---- OSR input helpers ---------------------------------------------------
 
@@ -26,7 +29,10 @@ use crate::windowing::{CursorIcon, Modifiers};
 /// positive horizontal = scroll right. CEF `send_mouse_wheel_event` uses
 /// the same convention, so no sign flip is needed here.
 pub(crate) fn scroll_to_cef_delta(ev: &crate::windowing::ScrollEvent) -> (i32, i32, bool) {
-    use crate::windowing::{AxisDirection, AxisSource};
+    use crate::windowing::{
+        AxisDirection,
+        AxisSource,
+    };
     const PIXEL_DELTA_SCALE: f32 = 10.0;
     let is_pixel = matches!(ev.source, AxisSource::Finger | AxisSource::Continuous);
     let scaled = if is_pixel {
@@ -359,7 +365,10 @@ pub(crate) fn key_to_neutral_events(
     modifiers: u32,
     focus_on_editable_field: bool,
 ) -> Vec<buffr_engine::NeutralKeyEvent> {
-    use buffr_engine::{KeyEventKind, NeutralKeyEvent};
+    use buffr_engine::{
+        KeyEventKind,
+        NeutralKeyEvent,
+    };
 
     let vk_from_sc = scan_code_to_vk(event.scancode);
     let ch = resolve_char_unit(event.text.as_deref());

@@ -33,8 +33,18 @@
 //!
 //! [`Engine::feed`]: crate::engine::Engine::feed
 
-use crate::actions::{PageAction, PageMode};
-use crate::key::{Key, KeyChord, Modifiers, NamedKey, ParseError, parse_keys};
+use crate::actions::{
+    PageAction,
+    PageMode,
+};
+use crate::key::{
+    Key,
+    KeyChord,
+    Modifiers,
+    NamedKey,
+    ParseError,
+    parse_keys,
+};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Default)]

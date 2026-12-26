@@ -10,7 +10,12 @@
 //! frequently enough that coalescing is desirable; we don't queue.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
+use std::sync::atomic::{
+    AtomicBool,
+    AtomicI32,
+    AtomicU32,
+    Ordering,
+};
 
 /// Default cursor kind = `CursorType::POINTER` raw discriminant (0).
 const DEFAULT_KIND: u32 = 0;

@@ -12,21 +12,37 @@
 //! fail to open.
 
 use std::collections::HashMap;
-use std::ffi::{CStr, CString};
+use std::ffi::{
+    CStr,
+    CString,
+};
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use std::sync::atomic::{
+    AtomicU64,
+    Ordering as AtomicOrdering,
+};
 
 use std::collections::VecDeque;
 
 use buffr_core::cursor::SharedCursorState;
-use buffr_core::hint::{HintEventSink, parse_console_event};
-use buffr_engine::permissions::{PendingPermission, PermissionsQueue};
+use buffr_core::hint::{
+    HintEventSink,
+    parse_console_event,
+};
+use buffr_engine::permissions::{
+    PendingPermission,
+    PermissionsQueue,
+};
 use buffr_engine::popup::PopupQueue;
 use buffr_engine::types::MediaType;
 use buffr_engine::{
-    AudioEvent as EngineAudioEvent, ContextMenuRequest, PromptOutcome, SharedOsrFrame,
-    SharedOsrViewState, TabId,
+    AudioEvent as EngineAudioEvent,
+    ContextMenuRequest,
+    PromptOutcome,
+    SharedOsrFrame,
+    SharedOsrViewState,
+    TabId,
 };
 
 /// Shared audio-event queue for the WPE backend.
@@ -55,10 +71,18 @@ use super::egl::EglWorker;
 use super::ffi::*;
 use super::worker::EngineState;
 use super::wpe_subclass::{
-    BuffrDisplayHandle, BuffrDisplayWaylandHandle, ViewCtx, WpeDisplayKind, ack_pending_buffer,
-    attach_view_ctx, buffr_display_take_last_view, buffr_display_wayland_new,
-    buffr_input_method_context_cancel, buffr_input_method_context_commit,
-    buffr_input_method_context_new, buffr_input_method_context_set_preedit,
+    BuffrDisplayHandle,
+    BuffrDisplayWaylandHandle,
+    ViewCtx,
+    WpeDisplayKind,
+    ack_pending_buffer,
+    attach_view_ctx,
+    buffr_display_take_last_view,
+    buffr_display_wayland_new,
+    buffr_input_method_context_cancel,
+    buffr_input_method_context_commit,
+    buffr_input_method_context_new,
+    buffr_input_method_context_set_preedit,
 };
 
 // ── TabInfo (thread-safe snapshot) ───────────────────────────────────────────
@@ -811,7 +835,10 @@ unsafe extern "C" fn on_clipboard_script_message(
     // SAFETY: user_data is a `*const Arc<hjkl_clipboard::Clipboard>` owned by
     // a Box that lives until `drop_clipboard_box` fires on disconnect.
     let cb = unsafe { &*(user_data as *const Arc<hjkl_clipboard::Clipboard>) };
-    use hjkl_clipboard::{MimeType, Selection};
+    use hjkl_clipboard::{
+        MimeType,
+        Selection,
+    };
     if let Err(e) = cb.set(Selection::Clipboard, MimeType::Text, text_str.as_bytes()) {
         tracing::warn!(error = %e, "webkit: clipboard_set_text failed");
     }
@@ -1380,8 +1407,11 @@ unsafe extern "C" fn on_clipboard_paste_scheme_request(
     _user_data: *mut std::os::raw::c_void,
 ) {
     use super::ffi::{
-        GInputStream, WebKitURISchemeRequest, webkit_uri_scheme_request_finish,
-        webkit_uri_scheme_request_get_scheme, webkit_uri_scheme_request_get_web_view,
+        GInputStream,
+        WebKitURISchemeRequest,
+        webkit_uri_scheme_request_finish,
+        webkit_uri_scheme_request_get_scheme,
+        webkit_uri_scheme_request_get_web_view,
     };
 
     if request.is_null() {
@@ -1466,7 +1496,10 @@ unsafe extern "C" fn on_clipboard_paste_scheme_request(
     let req_raw = request as usize; // usize is Send
 
     std::thread::spawn(move || {
-        use hjkl_clipboard::{MimeType, Selection};
+        use hjkl_clipboard::{
+            MimeType,
+            Selection,
+        };
 
         // Read host clipboard text through the process-wide handle (W10).
         // The backend was probed once (Wayland bg thread → X11 → OSC52) and
@@ -2462,7 +2495,8 @@ impl TabEntry {
                 WebKitUserScriptInjectionTime_WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START as INJECT_START,
                 webkit_user_content_manager_add_script,
                 webkit_user_content_manager_register_script_message_handler,
-                webkit_user_script_new, webkit_user_script_unref,
+                webkit_user_script_new,
+                webkit_user_script_unref,
                 webkit_web_view_get_user_content_manager,
             };
 
@@ -2545,7 +2579,8 @@ impl TabEntry {
                 WebKitUserScriptInjectionTime_WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START as INJECT_START,
                 webkit_user_content_manager_add_script,
                 webkit_user_content_manager_register_script_message_handler,
-                webkit_user_script_new, webkit_user_script_unref,
+                webkit_user_script_new,
+                webkit_user_script_unref,
                 webkit_web_view_get_user_content_manager,
             };
 
@@ -2626,7 +2661,8 @@ impl TabEntry {
                 WebKitUserScriptInjectionTime_WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END as INJECT_END,
                 webkit_user_content_manager_add_script,
                 webkit_user_content_manager_register_script_message_handler,
-                webkit_user_script_new, webkit_user_script_unref,
+                webkit_user_script_new,
+                webkit_user_script_unref,
                 webkit_web_view_get_user_content_manager,
             };
 
@@ -2697,8 +2733,10 @@ impl TabEntry {
             use super::ffi::{
                 WebKitUserContentInjectedFrames_WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES as INJECT_ALL,
                 WebKitUserScriptInjectionTime_WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START as INJECT_START,
-                webkit_user_content_manager_add_script, webkit_user_script_new,
-                webkit_user_script_unref, webkit_web_view_get_user_content_manager,
+                webkit_user_content_manager_add_script,
+                webkit_user_script_new,
+                webkit_user_script_unref,
+                webkit_web_view_get_user_content_manager,
             };
             let ucm = webkit_web_view_get_user_content_manager(web_view);
             if !ucm.is_null() {
@@ -2736,7 +2774,8 @@ impl TabEntry {
                 WebKitUserScriptInjectionTime_WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START as INJECT_START,
                 webkit_user_content_manager_add_script,
                 webkit_user_content_manager_register_script_message_handler,
-                webkit_user_script_new, webkit_user_script_unref,
+                webkit_user_script_new,
+                webkit_user_script_unref,
                 webkit_web_view_get_user_content_manager,
             };
             let ucm = webkit_web_view_get_user_content_manager(web_view);
@@ -2807,7 +2846,8 @@ impl TabEntry {
                 WebKitUserScriptInjectionTime_WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START as INJECT_START,
                 webkit_user_content_manager_add_script,
                 webkit_user_content_manager_register_script_message_handler,
-                webkit_user_script_new, webkit_user_script_unref,
+                webkit_user_script_new,
+                webkit_user_script_unref,
                 webkit_web_view_get_user_content_manager,
             };
             let ucm = webkit_web_view_get_user_content_manager(web_view);
@@ -2882,7 +2922,8 @@ impl TabEntry {
                 WebKitUserScriptInjectionTime_WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START as INJECT_START,
                 webkit_user_content_manager_add_script,
                 webkit_user_content_manager_register_script_message_handler,
-                webkit_user_script_new, webkit_user_script_unref,
+                webkit_user_script_new,
+                webkit_user_script_unref,
                 webkit_web_view_get_user_content_manager,
             };
             let ucm = webkit_web_view_get_user_content_manager(web_view);
@@ -2981,7 +3022,8 @@ impl TabEntry {
                 WebKitUserScriptInjectionTime_WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START as INJECT_START,
                 webkit_user_content_manager_add_script,
                 webkit_user_content_manager_register_script_message_handler,
-                webkit_user_script_new, webkit_user_script_unref,
+                webkit_user_script_new,
+                webkit_user_script_unref,
                 webkit_web_view_get_user_content_manager,
             };
             let ucm = webkit_web_view_get_user_content_manager(web_view);
@@ -3783,7 +3825,8 @@ impl WpeRuntime {
             use super::ffi::{
                 webkit_security_manager_register_uri_scheme_as_cors_enabled,
                 webkit_security_manager_register_uri_scheme_as_secure,
-                webkit_web_context_get_default, webkit_web_context_get_security_manager,
+                webkit_web_context_get_default,
+                webkit_web_context_get_security_manager,
                 webkit_web_context_register_uri_scheme,
             };
             let ctx = webkit_web_context_get_default();
@@ -4727,7 +4770,10 @@ impl WpeRuntime {
     /// `webkit_permission_request_allow` (allow once). Both `Deny` variants
     /// and `Defer` call deny. A follow-up issue should add per-origin storage.
     pub(crate) fn resolve_permission(&self, resolve_id: &str, outcome: PromptOutcome) {
-        use super::ffi::{webkit_permission_request_allow, webkit_permission_request_deny};
+        use super::ffi::{
+            webkit_permission_request_allow,
+            webkit_permission_request_deny,
+        };
 
         let ptr = match self.pending_permissions.lock() {
             Ok(mut map) => map.remove(resolve_id),
@@ -4803,12 +4849,20 @@ impl Drop for WpeRuntime {
 
 #[cfg(test)]
 mod tests {
-    use super::{EDIT_CONSOLE_SHIM_JS, HINT_CONSOLE_BRIDGE_JS, MEDIA_PROBE_CONSOLE_SHIM_JS};
+    use super::{
+        EDIT_CONSOLE_SHIM_JS,
+        HINT_CONSOLE_BRIDGE_JS,
+        MEDIA_PROBE_CONSOLE_SHIM_JS,
+    };
     use buffr_core::console_nonce::CONSOLE_NONCE_SEPARATOR;
     use buffr_core::edit::EDIT_CONSOLE_SENTINEL;
     use buffr_core::hint::HINT_CONSOLE_SENTINEL;
     use buffr_core::media_probe::MEDIA_PROBE_SENTINEL;
-    use buffr_core::{CONSOLE_NONCE_LEN, ConsoleNonces, new_console_nonce};
+    use buffr_core::{
+        CONSOLE_NONCE_LEN,
+        ConsoleNonces,
+        new_console_nonce,
+    };
 
     /// Build the wire line an injected script emits: `<sentinel><nonce>:<json>`.
     fn wire(sentinel: &str, nonce: &str, json: &str) -> String {

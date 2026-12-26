@@ -22,23 +22,49 @@
 //! and re-parses + re-validates on filesystem events.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 
 use hjkl_config::AppConfig;
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use thiserror::Error;
 
-pub use buffr_modal::{PageAction, PageMode};
+pub use buffr_modal::{
+    PageAction,
+    PageMode,
+};
 
 mod keybinding;
 mod loader;
 pub mod search;
 mod watcher;
 
-pub use keybinding::{KeyBinding, KeyBindingError, parse_action};
-pub use loader::{ConfigSource, default_config_path, load, load_from_path};
-pub use search::{InputKind, classify_input, resolve, resolve_input};
-pub use watcher::{ConfigWatcher, watch};
+pub use keybinding::{
+    KeyBinding,
+    KeyBindingError,
+    parse_action,
+};
+pub use loader::{
+    ConfigSource,
+    default_config_path,
+    load,
+    load_from_path,
+};
+pub use search::{
+    InputKind,
+    classify_input,
+    resolve,
+    resolve_input,
+};
+pub use watcher::{
+    ConfigWatcher,
+    watch,
+};
 
 /// Top-level config.
 ///

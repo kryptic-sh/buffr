@@ -16,7 +16,10 @@
 //! browser thread never blocks waiting for the user's launcher to
 //! respond.
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::{
+    OsStr,
+    OsString,
+};
 use std::path::Path;
 use std::process::Command;
 

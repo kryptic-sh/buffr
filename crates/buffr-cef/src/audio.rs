@@ -18,8 +18,14 @@
 //!   simultaneously).  Only the edge transitions produce events so the
 //!   queue stays small.
 
-use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, Mutex};
+use std::collections::{
+    HashMap,
+    VecDeque,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 use cef::*;
 

@@ -4,7 +4,11 @@
 //! [`buffr_engine::NeutralKeyEvent`] and [`buffr_engine::MouseButton`];
 //! this module performs the translation internally.
 
-use buffr_engine::{KeyEventKind, MouseButton, NeutralKeyEvent};
+use buffr_engine::{
+    KeyEventKind,
+    MouseButton,
+    NeutralKeyEvent,
+};
 
 /// Translate a [`NeutralKeyEvent`] into a [`cef::KeyEvent`].
 pub(crate) fn neutral_to_cef_key(ev: NeutralKeyEvent) -> cef::KeyEvent {

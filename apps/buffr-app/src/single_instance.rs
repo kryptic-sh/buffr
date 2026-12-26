@@ -35,19 +35,46 @@
 //! peer running as our own uid can hand us URLs.
 
 use std::{
-    io::{BufRead, BufReader, Read, Write},
-    path::{Path, PathBuf},
+    io::{
+        BufRead,
+        BufReader,
+        Read,
+        Write,
+    },
+    path::{
+        Path,
+        PathBuf,
+    },
     time::Duration,
 };
 
-use anyhow::{Context, Result};
-use interprocess::local_socket::{
-    GenericFilePath, ListenerOptions, Stream, ToFsName,
-    traits::{ListenerExt, Stream as _, StreamCommon as _},
+use anyhow::{
+    Context,
+    Result,
 };
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use tracing::{debug, warn};
+use interprocess::local_socket::{
+    GenericFilePath,
+    ListenerOptions,
+    Stream,
+    ToFsName,
+    traits::{
+        ListenerExt,
+        Stream as _,
+        StreamCommon as _,
+    },
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
+use sha2::{
+    Digest,
+    Sha256,
+};
+use tracing::{
+    debug,
+    warn,
+};
 
 /// Maximum number of URLs accepted in a single [`ForwardPayload`].
 const MAX_FORWARD_URLS: usize = 100;
@@ -174,7 +201,10 @@ fn own_uid() -> libc::uid_t {
 /// symlink planted at the path is rejected instead of silently followed.
 #[cfg(unix)]
 fn ensure_private_dir(path: &Path) -> Result<()> {
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+    use std::os::unix::fs::{
+        DirBuilderExt,
+        MetadataExt,
+    };
 
     match std::fs::DirBuilder::new().mode(0o700).create(path) {
         Ok(()) => {}
@@ -732,7 +762,11 @@ pub fn spawn_accept_thread(
 #[cfg(test)]
 mod tests {
     use super::{
-        ConnectOutcome, MAX_FORWARD_URL_LEN, classify_ack, is_safe_forward_url, profile_id_from,
+        ConnectOutcome,
+        MAX_FORWARD_URL_LEN,
+        classify_ack,
+        is_safe_forward_url,
+        profile_id_from,
     };
 
     // ---- Group 1: ack classification -----------------------------------------
@@ -885,7 +919,11 @@ mod tests {
 
     // ── Security: bounded IPC line reads (M10) ───────────────────────────────
 
-    use super::{CappedLine, MAX_FORWARD_LINE_LEN, read_capped_line};
+    use super::{
+        CappedLine,
+        MAX_FORWARD_LINE_LEN,
+        read_capped_line,
+    };
 
     #[test]
     fn read_capped_line_returns_a_complete_line() {
@@ -932,8 +970,16 @@ mod tests {
 
     #[cfg(unix)]
     mod unix {
-        use super::super::{ensure_private_dir, lock_path_for, try_bind, try_lock_profile};
-        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        use super::super::{
+            ensure_private_dir,
+            lock_path_for,
+            try_bind,
+            try_lock_profile,
+        };
+        use std::os::unix::fs::{
+            MetadataExt,
+            PermissionsExt,
+        };
 
         #[test]
         fn ensure_private_dir_creates_0700_and_is_idempotent() {

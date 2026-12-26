@@ -43,7 +43,10 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    Mutex,
+};
 
 /// Nonce length in hex characters (128 bits of entropy).
 ///
@@ -82,7 +85,10 @@ pub fn new_console_nonce() -> String {
 
 /// Last-resort entropy when `getrandom` fails. See [`new_console_nonce`].
 fn fallback_entropy(bytes: &mut [u8; CONSOLE_NONCE_LEN / 2]) {
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::atomic::{
+        AtomicU64,
+        Ordering,
+    };
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
     let nanos = std::time::SystemTime::now()
