@@ -94,10 +94,11 @@ jobs:
           RUSTUP_TOOLCHAIN: stable
 
       - id: checks
-        uses: kryptic-sh/actions/rust-checks@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
+        uses: kryptic-sh/actions/rust-checks@b4fe760810d1fc982e8ca6da192e37d725064587 # v0.11.0
         with:
           toolchain: stable
           fmt: 'true'
+          fmt-alias: fmtv
           audit: 'true'
           deny: 'true'
           machete: 'true'

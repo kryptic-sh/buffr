@@ -175,8 +175,8 @@ matrix, and CEF path overrides.
 ## Contributing
 
 There is no CONTRIBUTING.md yet — open an issue or a PR. Local gates before you
-push: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`,
-`cargo test`. See [`docs/site/dev.md`](docs/site/dev.md).
+push: `cargo fmtv`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.
+See [`docs/site/dev.md`](docs/site/dev.md).
 
 ## License
 

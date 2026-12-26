@@ -1,2 +1,7 @@
 [alias]
 xtask = "run --package xtask --release --"
+# Rust imports go one item per line, through rustfmt's `imports_layout`. It is
+# unstable (rust-lang/rustfmt#3361): stable rustfmt ignores it in rustfmt.toml
+# and takes it only on the command line. A plain `cargo fmt` undoes the layout:
+# run `cargo fmtv`, or `cargo fmtv --check` to check.
+fmtv = "fmt --all -- --config imports_layout=Vertical"

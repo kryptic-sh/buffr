@@ -221,7 +221,7 @@ BUFFR_CHILD_BIN=/bin/true ./buffr
 ## Useful commands
 
 ```sh
-cargo fmt --all
+cargo fmtv
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
