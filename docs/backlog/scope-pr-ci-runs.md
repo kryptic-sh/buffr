@@ -18,4 +18,5 @@ Keep: pushes to `main`, tags and scheduled runs still run everything. A skipped
 job says why in the run summary. `ci-result` is already the one summary check,
 with an `allow-skipped` list: a newly skippable job must join it.
 
-[Plan 01](../plan/01-refactor.md) slice 15 edits the same file and goes first.
+Slice 15 of the [refactor plan](../plan/refactor.md) edits the same file and
+goes first.

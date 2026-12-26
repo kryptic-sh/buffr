@@ -22,4 +22,4 @@ The fix is small: follow the `address_sink` / `pump_address_changes` pattern for
 implemented here) and `on_loading_state_change` (implemented, but it ignores
 which browser). Clear the title on navigation, and feed the status line's bar or
 delete the field. Found by reading, not reproduced by running it. This goes
-before the `host.rs` split in [plan 01](../plan/01-refactor.md).
+before the `host.rs` split in the [refactor plan](../plan/refactor.md).

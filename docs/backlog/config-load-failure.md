@@ -6,8 +6,8 @@
 `buffr_config::load_and_validate` fails and runs with `Config::default()`. So
 one bad value drops the keymap, `privacy.clear_on_exit` and everything else the
 user set, and data the user asked to have cleared is kept, with only a log line
-to say so. Found by reading, not reproduced. Question 4 of
-[plan 01](../plan/01-refactor.md) turns on the answer.
+to say so. Found by reading, not reproduced. Question 4 of the
+[refactor plan](../plan/refactor.md) turns on the answer.
 
 The options:
 

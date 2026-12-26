@@ -123,6 +123,11 @@ Rust code is always idiomatic.
 - Silence a lint only on the smallest item, with
   `#[expect(lint, reason = "…")]`. Use `#[allow]`, with a reason, only where the
   lint fires in some builds and not others (a platform, a feature, tests).
+- Every workspace root sets `debug = "line-tables-only"` in `[profile.dev]`, for
+  less disk and link I/O; backtraces keep our files and lines. The main root
+  also sets `debug = false` in `[profile.dev.package."*"]`. A fuzz or excluded
+  root does not: our crates are dependencies there and would lose their lines.
+  `CARGO_PROFILE_DEV_DEBUG=full` restores our crates' variables for a debugger.
 - A library meant for other projects returns a typed error that implements
   `Error` and keeps its `source`, with the derive the project already uses. A
   binary, and a crate that exists only for its own app, may use `anyhow`.
@@ -192,10 +197,11 @@ a breaking release.
   without exception, test knobs, probes and scripts included.
 - CLI flags: a flag for a config key is that key in kebab-case. A repeatable
   flag is singular, even where its key is plural.
-- Docs: `docs/<kebab-topic>.md`. A plan is `docs/plan/NN-kebab-name.md`,
-  numbered in build order; a backlog item is `docs/backlog/<kebab-name>.md`,
-  with no number in the file name. The list or index of a docs directory is
-  always its `README.md`, which GitHub shows when the directory is opened.
+- Docs: `docs/<kebab-topic>.md`. A plan is `docs/plan/<kebab-name>.md` and a
+  backlog item `docs/backlog/<kebab-name>.md`: the name is its id, with no
+  sequence number in the file name or the title, and other text cites it by that
+  name, linked. The list or index of a docs directory is always its `README.md`,
+  which GitHub shows when the directory is opened.
 - A branch handed between machines is `<machine>/<slice>`.
 - A rename gets its own commit and, where users can see it, a `Breaking` entry
   with the old and the new name. Before 1.0 it keeps no alias.
@@ -270,15 +276,18 @@ For repositories that have them.
   first; a reviewer checks that nothing open was lost, above all in long items
   with one open point at the end. Moves, deletes and trims land in separate
   commits.
-- `docs/plan/README.md` lists each plan, linked to its file, with its status.
-  Delete a plan when it is completed, and retire it the same way when only a few
-  of its items are still open, which move to the backlog first. Either way, what
-  it established goes to the topic's doc, and its line in the list is marked
-  done, without the link.
+- `docs/plan/README.md` lists each plan in build order, linked to its file, with
+  its status. Delete a plan when it is completed, and retire it the same way
+  when only a few of its items are still open, which move to the backlog first.
+  Either way, what it established goes to the topic's doc, and its line in the
+  list is marked done, without the link.
 - A repository still on `docs/backlog.md` or `docs/plan/00-index.md` is
   converted in a change of its own: each open item gets a file, facts worth
   keeping move to topic docs, the rest is deleted, and `00-index.md` becomes
-  `README.md`. Until then, new items go in the old file.
+  `README.md`. Until then, new items go in the old file. Numbered plans lose the
+  number (file name, title, line in the list, done ones too) in a change of
+  their own, with every reference to them except in commit messages and released
+  changelog entries.
 - Only the backlog and open plans cite a plan's slice ids: code, tests, names
   and lasting docs outlive the plan. Existing citations go when their file is
   touched.

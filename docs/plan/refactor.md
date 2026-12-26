@@ -1,4 +1,4 @@
-# 01: refactor for file size, seams, names and Rust idiom
+# Refactor for file size, seams, names and Rust idiom
 
 ## Status
 

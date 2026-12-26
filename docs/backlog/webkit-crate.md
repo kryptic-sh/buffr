@@ -3,9 +3,9 @@
 2026-07-14
 
 `crates/buffr-webkit` is outside the workspace, no CI job compiles it, and the
-browser does not use it; its one user is `apps/buffr-poc`. Question 2 of
-[plan 01](../plan/01-refactor.md) is whether to delete both, which closes all of
-this. All found by reading.
+browser does not use it; its one user is `apps/buffr-poc`. Question 2 of the
+[refactor plan](../plan/refactor.md) is whether to delete both, which closes all
+of this. All found by reading.
 
 - **Undefined behaviour: the popup queue is cast to the wrong type.**
   `TabEntry::new` hands `Arc::into_raw` of a `PopupQueue`, whose items are
