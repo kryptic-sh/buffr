@@ -1545,7 +1545,9 @@ jobs:
       - windows-package
       - flatpak
       - snap
-    if: always()
+    # Not always(): a cancelled run would keep waiting for a runner here, and
+    # hold back the newer one.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
