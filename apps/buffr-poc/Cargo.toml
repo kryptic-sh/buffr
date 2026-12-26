@@ -35,3 +35,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 wgpu = "29"
 pollster = "0.4"
 raw-window-handle = "0.6"
+
+# Dev and test binaries: less disk use and link I/O. Backtraces still name our
+# own files and lines; `CARGO_PROFILE_DEV_DEBUG=full` for a debugger. No
+# `package."*"` table: the repository's other crates are not members of this
+# workspace, so it would drop their line tables.
+[profile.dev]
+debug = "line-tables-only"

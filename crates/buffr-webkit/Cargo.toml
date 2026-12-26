@@ -40,3 +40,10 @@ libloading = "0.8"
 pkg-config = "0.3"
 bindgen = "0.71"
 cc = "1"
+
+# Dev and test binaries: less disk use and link I/O. Backtraces still name our
+# own files and lines; `CARGO_PROFILE_DEV_DEBUG=full` for a debugger. No
+# `package."*"` table: the repository's other crates are not members of this
+# workspace, so it would drop their line tables.
+[profile.dev]
+debug = "line-tables-only"
