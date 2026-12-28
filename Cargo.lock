@@ -497,7 +497,7 @@ version = "0.2.0"
 dependencies = [
  "bitflags 2.13.2",
  "crossterm",
- "hjkl-buffer",
+ "hjkl-buffer 0.48.0",
  "hjkl-engine",
  "hjkl-vim",
  "serde",
@@ -1591,6 +1591,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "hjkl-buffer"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fe60bf56b564d3fad897132d3d94403838b4396cb245c98a77ba1485c2d7f61"
+dependencies = [
+ "regex",
+ "ropey",
+ "serde",
+ "unicode-width",
+]
+
+[[package]]
 name = "hjkl-clipboard"
 version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1623,7 +1635,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "78d953c1584aeba59ac0e76c6be07fc35b35fc2c6a7fc9aa79924acb280652f7"
 dependencies = [
  "bitflags 2.13.2",
- "hjkl-buffer",
+ "hjkl-buffer 0.46.0",
  "hjkl-lang",
  "hjkl-vim-types",
  "regex",
@@ -1688,7 +1700,7 @@ version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "adbe2e9dddf9fa064a92be36d131e2750c8e86d0df26fd0df8daec42d77f62d5"
 dependencies = [
- "hjkl-buffer",
+ "hjkl-buffer 0.46.0",
  "hjkl-engine",
  "hjkl-keymap",
  "hjkl-vim-types",
