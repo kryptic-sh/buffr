@@ -76,7 +76,7 @@ clap = { version = "4", features = ["derive"] }
 # `buffr --completions` and `buffr --man`.
 clap_complete = "4"
 clap_mangen = "0.3"
-notify = "8"
+notify = "9"
 # History store deps. `rusqlite`'s `bundled` feature is opted-in by
 # `buffr-history` — we expose the workspace base here without features
 # so other crates can later pick a different bundling mode if needed.
