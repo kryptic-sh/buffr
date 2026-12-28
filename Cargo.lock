@@ -497,8 +497,8 @@ version = "0.2.0"
 dependencies = [
  "bitflags 2.13.2",
  "crossterm",
- "hjkl-buffer",
- "hjkl-engine",
+ "hjkl-buffer 0.46.0",
+ "hjkl-engine 0.48.0",
  "hjkl-vim",
  "serde",
  "thiserror 2.0.21",
@@ -541,7 +541,7 @@ dependencies = [
 name = "buffr-view-source"
 version = "0.1.0"
 dependencies = [
- "hjkl-bonsai",
+ "hjkl-bonsai 0.46.0",
  "tracing",
 ]
 
@@ -1562,9 +1562,34 @@ dependencies = [
  "ahash",
  "anyhow",
  "cc",
- "hjkl-fs",
- "hjkl-theme",
- "hjkl-xdg",
+ "hjkl-fs 0.46.0",
+ "hjkl-theme 0.46.0",
+ "hjkl-xdg 0.46.0",
+ "libloading 0.9.1",
+ "libmimalloc-sys",
+ "memchr",
+ "regex",
+ "ropey",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+ "tracing",
+ "tree-sitter",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "hjkl-bonsai"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "661c3ad5f69e51841c2808a1c88554022bacec07da97ce16a11656a054f6dba0"
+dependencies = [
+ "ahash",
+ "anyhow",
+ "cc",
+ "hjkl-fs 0.48.0",
+ "hjkl-theme 0.48.0",
+ "hjkl-xdg 0.48.0",
  "libloading 0.9.1",
  "libmimalloc-sys",
  "memchr",
@@ -1591,6 +1616,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "hjkl-buffer"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fe60bf56b564d3fad897132d3d94403838b4396cb245c98a77ba1485c2d7f61"
+dependencies = [
+ "regex",
+ "ropey",
+ "serde",
+ "unicode-width",
+]
+
+[[package]]
 name = "hjkl-clipboard"
 version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1608,8 +1645,8 @@ version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5515840c9c7a020ce036e5d0e448fcfe1007a744ab3bd6227d4d9fe6a67efc3b"
 dependencies = [
- "hjkl-fs",
- "hjkl-xdg",
+ "hjkl-fs 0.46.0",
+ "hjkl-xdg 0.46.0",
  "serde",
  "thiserror 2.0.21",
  "toml",
@@ -1623,9 +1660,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "78d953c1584aeba59ac0e76c6be07fc35b35fc2c6a7fc9aa79924acb280652f7"
 dependencies = [
  "bitflags 2.13.2",
- "hjkl-buffer",
- "hjkl-lang",
- "hjkl-vim-types",
+ "hjkl-buffer 0.46.0",
+ "hjkl-lang 0.46.0",
+ "hjkl-vim-types 0.46.0",
+ "regex",
+ "ropey",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "hjkl-engine"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f530d15fbcfd673dde602414192ec38df2d8f79386530ce9f0c889f56c1c16af"
+dependencies = [
+ "bitflags 2.13.2",
+ "hjkl-buffer 0.48.0",
+ "hjkl-lang 0.48.0",
+ "hjkl-vim-types 0.48.0",
  "regex",
  "ropey",
  "thiserror 2.0.21",
@@ -1638,7 +1691,19 @@ version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ad9fa47ab2e3a10df37203f604d207f40e1956e396fb2bfac132cdcc2dfad1e"
 dependencies = [
- "hjkl-xdg",
+ "hjkl-xdg 0.46.0",
+ "ignore",
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "hjkl-fs"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14205fbc51ea02a2b40200e78318bcd9ac679eb1053981964af45c21e43480e8"
+dependencies = [
+ "hjkl-xdg 0.48.0",
  "ignore",
  "libc",
  "windows-sys 0.61.2",
@@ -1661,7 +1726,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1390aa7706ab2ca2eae44993999a542470312924b5abb8079bc8596d60e937c"
 dependencies = [
  "anyhow",
- "hjkl-bonsai",
+ "hjkl-bonsai 0.46.0",
+ "tracing",
+]
+
+[[package]]
+name = "hjkl-lang"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aec0ff8e8a7a04c34f1b3c8ddd103ad96fb5e739f0e45e572fb4ed1088cf9ea5"
+dependencies = [
+ "anyhow",
+ "hjkl-bonsai 0.48.0",
  "tracing",
 ]
 
@@ -1683,15 +1759,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "hjkl-theme"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2bdfda4902a13a8f40b0f458b3f65b918ac79175749794083432b58e04a0f01"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
 name = "hjkl-vim"
 version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "adbe2e9dddf9fa064a92be36d131e2750c8e86d0df26fd0df8daec42d77f62d5"
 dependencies = [
- "hjkl-buffer",
- "hjkl-engine",
+ "hjkl-buffer 0.46.0",
+ "hjkl-engine 0.46.0",
  "hjkl-keymap",
- "hjkl-vim-types",
+ "hjkl-vim-types 0.46.0",
  "regex",
  "tracing",
 ]
@@ -1706,10 +1793,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "hjkl-vim-types"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c80735e0f2dadb7976b501d78b6a90963a5913c136daefbdddd90683366a7dbc"
+dependencies = [
+ "ropey",
+]
+
+[[package]]
 name = "hjkl-xdg"
 version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b3fef01410e48889fa37ec735d82f4366f32d5f424d1c4cc5c9ee238f6e39e6a"
+dependencies = [
+ "dirs",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "hjkl-xdg"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b02a6033a7b7e17d8583740a9d741a16745ac14dd8f88554e54aa32002f2cf09"
 dependencies = [
  "dirs",
  "thiserror 2.0.21",
