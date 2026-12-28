@@ -93,7 +93,7 @@ tempfile = "3"
 # wgpu present layer — replaces the old softbuffer blit. CPU-composite
 # buffer is uploaded to a single GPU texture and drawn as a fullscreen
 # triangle. No platform branching: Vulkan on Linux, Metal on macOS, DX12.
-wgpu = "30"
+wgpu = "31"
 # block_on for async adapter / device request
 pollster = "1.0"
 # safe cast from &[u32] to &[u8] for texture upload
