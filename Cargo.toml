@@ -136,7 +136,7 @@ hjkl-buffer = "0.46"
 hjkl-clipboard = "0.46"
 hjkl-splash = "0.46"
 hjkl-config = "0.46"
-hjkl-bonsai = "0.46"
+hjkl-bonsai = "0.48"
 # The vim FSM (Editor::feed_input / vim_mode, formerly on hjkl-engine)
 # now lives in its own crate, released in the same lockstep train.
 hjkl-vim = "0.46"
